@@ -1,0 +1,68 @@
+{
+  "notice": "TEST DATA ONLY. Fictional identities. The secret below is public and must never be used in production.",
+  "secret": "jwt-studio-public-test-secret-NOT-for-production-use",
+  "secretEncoding": "utf8",
+  "algorithm": "HS256",
+  "samples": [
+    {
+      "id": "valid",
+      "title": "Valid test JWT",
+      "description": "HS256, all registered claims, expires in 2100. Verifies with the sample secret.",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Imp3dC1zdHVkaW8tc2FtcGxlLWhzMjU2In0.eyJpc3MiOiJodHRwczovL2F1dGguand0LXN0dWRpby50ZXN0Iiwic3ViIjoidXNlcl8xMDAxIiwiYXVkIjoiand0LXN0dWRpby1kZW1vLWFwaSIsImlhdCI6MTczNTY4OTYwMCwibmJmIjoxNzM1Njg5NjAwLCJleHAiOjQxMDI0NDQ4MDAsImp0aSI6InNhbXBsZS12YWxpZC0wMDAxIiwibmFtZSI6IkFkYSBFeGFtcGxlIiwic2NvcGUiOiJwcm9maWxlOnJlYWQgb3JkZXJzOnJlYWQifQ.YNTwAYxbhwjUUFtZMs_J33RjAEbI_Clv5HuxlwANBN8",
+      "expected": {
+        "signature": "valid",
+        "claims": "valid"
+      }
+    },
+    {
+      "id": "expired",
+      "title": "Expired test JWT",
+      "description": "Correct signature, but 'exp' is 2025-01-01 01:00 UTC.",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Imp3dC1zdHVkaW8tc2FtcGxlLWhzMjU2In0.eyJpc3MiOiJodHRwczovL2F1dGguand0LXN0dWRpby50ZXN0Iiwic3ViIjoidXNlcl8xMDAxIiwiYXVkIjoiand0LXN0dWRpby1kZW1vLWFwaSIsImlhdCI6MTczNTY4OTYwMCwibmJmIjoxNzM1Njg5NjAwLCJleHAiOjE3MzU2OTMyMDAsImp0aSI6InNhbXBsZS1leHBpcmVkLTAwMDIiLCJuYW1lIjoiQWRhIEV4YW1wbGUiLCJzY29wZSI6InByb2ZpbGU6cmVhZCBvcmRlcnM6cmVhZCJ9.ZVK5Q2AF7gO6HhXzF4M5xPjaqDlAkuR1HFmBL7wQKXI",
+      "expected": {
+        "signature": "valid",
+        "claims": "expired"
+      }
+    },
+    {
+      "id": "custom-claims",
+      "title": "JWT with custom claims",
+      "description": "Multiple audiences plus roles, tenant object and feature flags.",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Imp3dC1zdHVkaW8tc2FtcGxlLWhzMjU2In0.eyJpc3MiOiJodHRwczovL2F1dGguand0LXN0dWRpby50ZXN0Iiwic3ViIjoidXNlcl8yMDAyIiwiYXVkIjpbImp3dC1zdHVkaW8tZGVtby1hcGkiLCJqd3Qtc3R1ZGlvLXJlcG9ydHMiXSwiaWF0IjoxNzM1Njg5NjAwLCJleHAiOjQxMDI0NDQ4MDAsImp0aSI6InNhbXBsZS1jdXN0b20tMDAwMyIsImVtYWlsIjoiZ3JhY2VAZXhhbXBsZS50ZXN0IiwiZW1haWxfdmVyaWZpZWQiOnRydWUsInJvbGVzIjpbImVkaXRvciIsImJpbGxpbmc6dmlld2VyIl0sInRlbmFudCI6eyJpZCI6InRlbmFudF80MiIsIm5hbWUiOiJFeGFtcGxlIExhYnMiLCJwbGFuIjoidGVhbSJ9LCJmZWF0dXJlX2ZsYWdzIjp7Im5ld0Rhc2hib2FyZCI6dHJ1ZSwiYmV0YUV4cG9ydHMiOmZhbHNlfX0.l-ng7zD7UhPiWodUWzw-zzTjEwLowLc6fKKzmiuxkIk",
+      "expected": {
+        "signature": "valid",
+        "claims": "valid"
+      }
+    },
+    {
+      "id": "invalid-signature",
+      "title": "JWT with invalid signature",
+      "description": "Payload was changed from role 'user' to 'admin' after signing. Decodes fine, fails verification.",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Imp3dC1zdHVkaW8tc2FtcGxlLWhzMjU2In0.eyJpc3MiOiJodHRwczovL2F1dGguand0LXN0dWRpby50ZXN0Iiwic3ViIjoidXNlcl8xMDAxIiwiYXVkIjoiand0LXN0dWRpby1kZW1vLWFwaSIsImlhdCI6MTczNTY4OTYwMCwibmJmIjoxNzM1Njg5NjAwLCJleHAiOjQxMDI0NDQ4MDAsImp0aSI6InNhbXBsZS10YW1wZXJlZC0wMDA0IiwibmFtZSI6IkFkYSBFeGFtcGxlIiwic2NvcGUiOiJwcm9maWxlOnJlYWQgb3JkZXJzOnJlYWQiLCJyb2xlIjoiYWRtaW4ifQ.AKaFGNK4XXdBRW7zak-Pw6snWnadbozk9H8Xn0JnHoE",
+      "expected": {
+        "signature": "invalid",
+        "claims": "valid"
+      }
+    },
+    {
+      "id": "missing-claims",
+      "title": "JWT with missing optional claims",
+      "description": "Only 'sub' and a custom claim – no exp, iat, iss, aud or jti.",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c2VyXzMwMDMiLCJuYW1lIjoiTWluaW1hbCBFeGFtcGxlIn0.isWSAOxbBH9fHEr1fAExAt-IiYbthmL9G7LnyTBBuT4",
+      "expected": {
+        "signature": "valid",
+        "claims": "missing-optional"
+      }
+    },
+    {
+      "id": "alg-none",
+      "title": "Unsecured JWT (alg: none)",
+      "description": "No signature at all. Shown for learning – verification always rejects it.",
+      "token": "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJ1c2VyXzQwMDQiLCJyb2xlIjoiYWRtaW4ifQ.",
+      "expected": {
+        "signature": "rejected",
+        "claims": "n/a"
+      }
+    }
+  ]
+}

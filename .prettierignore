@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+coverage
+public/monaco
+playwright-report
+test-results
+package-lock.json
+next-env.d.ts

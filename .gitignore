@@ -1,0 +1,36 @@
+# dependencies
+/node_modules
+
+# generated: self-hosted Monaco copy (scripts/copy-monaco.mjs)
+/public/monaco
+
+# testing
+/coverage
+/playwright-report
+/test-results
+/blob-report
+/playwright/.cache
+
+# next.js
+/.next/
+/out/
+/build
+
+# misc
+.DS_Store
+*.pem
+*.key
+!samples/**/*.pub.pem
+
+# debug
+npm-debug.log*
+
+# env files (JWT Studio needs none)
+.env*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
