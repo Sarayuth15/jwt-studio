@@ -3,13 +3,16 @@ import Link from "next/link";
 import {
   ArrowRight,
   LayoutDashboard,
+  type LucideIcon,
   ShieldCheck,
   ShieldQuestion,
   TriangleAlert,
 } from "lucide-react";
+import { T } from "@/components/i18n/t";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { QuickStart } from "@/features/dashboard/quick-start";
+import type { MessageId } from "@/lib/i18n/km";
 import { NAV_GROUPS } from "@/lib/navigation";
 
 export const metadata: Metadata = {
@@ -17,7 +20,7 @@ export const metadata: Metadata = {
   description: "All JWT Studio tools in one place.",
 };
 
-const tips = [
+const tips: { icon: LucideIcon; text: MessageId }[] = [
   {
     icon: ShieldQuestion,
     text: "Decoding is not verification. Anyone can create a token with any claims.",
@@ -48,7 +51,9 @@ export default function DashboardPage() {
         {tips.map(({ icon: Icon, text }) => (
           <div key={text} className="bg-card flex items-start gap-3 rounded-lg border p-3 text-sm">
             <Icon className="text-primary mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>{text}</span>
+            <span>
+              <T id={text} />
+            </span>
           </div>
         ))}
       </div>
@@ -63,7 +68,7 @@ export default function DashboardPage() {
             id={`group-${group.label}`}
             className="text-muted-foreground text-sm font-medium tracking-wide uppercase"
           >
-            {group.label}
+            <T id={group.label} />
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {group.items.map((item) => {
@@ -79,13 +84,15 @@ export default function DashboardPage() {
                     <CardHeader>
                       <CardTitle className="flex items-center gap-2">
                         <Icon className="text-primary size-4" aria-hidden />
-                        {item.label}
+                        <T id={item.label} />
                         <ArrowRight
                           className="text-muted-foreground ml-auto size-4 opacity-0 transition-opacity group-hover:opacity-100"
                           aria-hidden
                         />
                       </CardTitle>
-                      <CardDescription>{item.description}</CardDescription>
+                      <CardDescription>
+                        <T id={item.description} />
+                      </CardDescription>
                     </CardHeader>
                   </Card>
                 </Link>

@@ -1,4 +1,6 @@
 /** Shared type definitions for JWT Studio. */
+import type { MessageId } from "@/lib/i18n/km";
+import type { Message } from "@/lib/i18n/message";
 
 export type JsonPrimitive = string | number | boolean | null;
 export type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };
@@ -18,7 +20,7 @@ export interface DecodedJwt {
   /** Length of the decoded signature in bytes (0 for unsecured tokens). */
   signatureBytes: number;
   /** Non-fatal notes produced while decoding (e.g. a stripped `Bearer ` prefix). */
-  warnings: string[];
+  warnings: Message[];
 }
 
 export type ParseErrorCode =
@@ -37,25 +39,25 @@ export type JwtSection = "header" | "payload" | "signature";
 
 export type ParseResult =
   | { ok: true; token: DecodedJwt }
-  | { ok: false; error: { code: ParseErrorCode; message: string; section?: JwtSection } };
+  | { ok: false; error: { code: ParseErrorCode; message: Message; section?: JwtSection } };
 
 export type CheckStatus = "pass" | "warn" | "fail" | "info";
 
 export interface StructureCheck {
   id: string;
-  label: string;
+  label: Message;
   status: CheckStatus;
-  detail: string;
+  detail: Message;
 }
 
 export type ClaimStatus = "valid" | "invalid" | "missing" | "not-checked" | "warning";
 
 export interface ClaimResult {
   claim: RegisteredClaim;
-  label: string;
+  label: MessageId;
   status: ClaimStatus;
   value: JsonValue | undefined;
-  message: string;
+  message: Message;
   required: boolean;
 }
 

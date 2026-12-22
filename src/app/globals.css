@@ -77,9 +77,11 @@
 @theme inline {
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
-    "Noto Sans", sans-serif;
+    "Noto Sans", "Noto Sans Khmer", "Khmer OS Siemreap", "Khmer Sangam MN", "Leelawadee UI",
+    "Khmer UI", sans-serif;
   --font-mono:
-    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+    ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", "Noto Sans Khmer",
+    "Khmer Sangam MN", "Khmer UI", "Leelawadee UI", monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -131,6 +133,10 @@
   :focus-visible {
     @apply outline-ring outline-2 outline-offset-2;
   }
+  /* Khmer text is about to replace the prerendered English (see LOCALE_SCRIPT). */
+  html[data-locale-pending] body {
+    visibility: hidden;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -142,6 +148,19 @@
 }
 
 @layer utilities {
+  /*
+   * Khmer stacks vowels and subscripts above and below the baseline, and letter
+   * spacing breaks its clusters, so tight Latin settings are relaxed.
+   */
+  :lang(km):is(.tracking-tight, .tracking-wide) {
+    letter-spacing: normal;
+  }
+  :lang(km).leading-none {
+    line-height: 1.6;
+  }
+  :lang(km):is(h1, h2) {
+    line-height: 1.5;
+  }
   .token-break {
     word-break: break-all;
     overflow-wrap: anywhere;

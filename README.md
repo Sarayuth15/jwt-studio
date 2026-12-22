@@ -87,12 +87,27 @@ npm start            # serves .next on port 3000
 
 All routes are prerendered as static content.
 
+## Languages
+
+The interface is available in **English** and **Khmer (ខ្មែរ)**. Switch with the button next to the
+theme toggle or in Settings. The first visit follows the browser language; the choice is stored in
+`localStorage` (`jwt-studio:locale:v1`). Switching happens in place, so tokens and keys in memory
+are kept. URLs are the same for both languages, and the prerendered HTML and metadata are English.
+
+- English source strings are the message ids. `src/lib/i18n/km.ts` maps each one to Khmer, and
+  using an untranslated string in `t("…")`, `msg("…")` or `<T id="…" />` is a type error.
+- Code in `src/lib/jwt` returns `Message` objects instead of text, so visible results follow a
+  language switch.
+- Keep `{placeholders}` and inline tags such as `<code>` in translations (unit-tested).
+- Token contents, claim names, algorithm names, Monaco's own menus and the JavaScript engine's JSON
+  syntax-error details are not translated.
+
 ## Testing
 
 ```bash
-npm test                              # 110 unit tests
+npm test                              # 126 unit tests
 npx playwright install chromium       # once, downloads the test browser
-npm run test:e2e                      # 30 E2E tests (desktop Chrome + Pixel 7 for navigation)
+npm run test:e2e                      # 35 E2E tests (desktop Chrome + Pixel 7 for navigation)
 ```
 
 - E2E tests run against a **production build** (`next build` + `next start` on port 3100) so the
@@ -106,13 +121,13 @@ npm run test:e2e                      # 30 E2E tests (desktop Chrome + Pixel 7 f
 checks, expiration and time-window calculation, claims validation, token comparison, encoding
 for all 13 algorithms, HMAC verification, asymmetric verification (SPKI, JWK, JWKS), `alg: none`,
 unsupported algorithms, allow-list enforcement, algorithm-confusion protection, private-key
-rejection, history storage rules, settings sanitisation and the sample tokens.
+rejection, history storage rules, settings sanitisation, the sample tokens and the Khmer catalogue.
 
 **E2E tests cover:** dashboard and sidebar/mobile navigation, decoding a valid JWT, invalid JWT
 handling, inspector, generating HS256 and ES256 tokens, verifying a valid signature, rejecting an
 invalid signature / wrong secret / `alg: none` / public-key-as-HMAC, expired-token validation,
 comparing tokens, enabling/disabling/clearing history, security headers, and that secrets never
-reach browser storage.
+reach browser storage, plus switching to Khmer and the Khmer version of every page.
 
 ## Project structure
 
@@ -128,7 +143,8 @@ src/
       generator/ compare/ history/ learn/ settings/ about/
   components/
     ui/                      shadcn/ui primitives (button, card, dialog, tabs, …)
-    layout/                  Sidebar, mobile menu, theme toggle, privacy notice
+    layout/                  Sidebar, mobile menu, theme and language toggles, privacy notice
+    i18n/                    <T> text component, <html lang>/title sync
     jwt/                     Token input, JSON viewer, Monaco editor, key inputs, status badges…
   features/                  One client module per tool (decoder, verify, generator, …)
   lib/
@@ -145,8 +161,9 @@ src/
       schemas.ts             Zod schemas
       time.ts                NumericDate formatting
       samples.ts             Sample tokens (+ samples.data.json)
+    i18n/                    Khmer catalogue, message formatting, language preference
     storage/                 History (opt-in) and settings in localStorage
-  hooks/                     useNow (SSR-safe clock), useSettings/useHistory, useCopy
+  hooks/                     useNow (SSR-safe clock), useSettings/useHistory, useCopy, useI18n
   providers/                 Theme/toast providers, in-memory workspace
   types/                     Shared TypeScript types
 tests/

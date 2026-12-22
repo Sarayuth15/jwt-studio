@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { T } from "@/components/i18n/t";
+import { LOCALE_SCRIPT } from "@/lib/i18n/locale";
 import { AppProviders } from "@/providers/app-providers";
 import "./globals.css";
 
@@ -24,12 +26,15 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        <script>{LOCALE_SCRIPT}</script>
+      </head>
       <body className="min-h-dvh">
         <a
           href="#main-content"
           className="focus:bg-primary focus:text-primary-foreground sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-3 focus:py-2"
         >
-          Skip to content
+          <T id="Skip to content" />
         </a>
         <AppProviders>{children}</AppProviders>
       </body>

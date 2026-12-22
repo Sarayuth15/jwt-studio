@@ -2,6 +2,7 @@
 
 import { CircleX, Unlock } from "lucide-react";
 import { useMemo } from "react";
+import { useI18n } from "@/hooks/use-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,6 +25,7 @@ import { decodeJwt, getStructureChecks } from "@/lib/jwt/parse";
 import { useWorkspace } from "@/providers/workspace-provider";
 
 export function DecoderView() {
+  const { t, tm } = useI18n();
   const { token, setToken } = useWorkspace();
   const result = useMemo(() => (token.trim() ? decodeJwt(token) : null), [token]);
 
@@ -39,16 +41,18 @@ export function DecoderView() {
       {!result ? (
         <EmptyState
           icon={Unlock}
-          title="Paste a JWT to decode it"
-          description="Decoding happens instantly as you type, entirely in this browser tab. Try a sample from the “Load sample” menu."
+          title={t("Paste a JWT to decode it")}
+          description={t(
+            "Decoding happens instantly as you type, entirely in this browser tab. Try a sample from the “Load sample” menu.",
+          )}
         />
       ) : !result.ok ? (
         <Alert variant="destructive" data-testid="decode-error" role="alert">
           <CircleX />
-          <AlertTitle>Could not decode this token</AlertTitle>
+          <AlertTitle>{t("Could not decode this token")}</AlertTitle>
           <AlertDescription>
-            <p>{result.error.message}</p>
-            <p className="text-xs">Error code: {result.error.code}</p>
+            <p>{tm(result.error.message)}</p>
+            <p className="text-xs">{t("Error code: {code}", { code: result.error.code })}</p>
           </AlertDescription>
         </Alert>
       ) : (
@@ -63,31 +67,39 @@ function DecodedResult({
 }: {
   decoded: Extract<ReturnType<typeof decodeJwt>, { ok: true }>["token"];
 }) {
+  const { t, tm } = useI18n();
   const checks = getStructureChecks(decoded);
-  const alg = typeof decoded.header.alg === "string" ? decoded.header.alg : "unknown";
+  const alg = typeof decoded.header.alg === "string" ? decoded.header.alg : t("unknown");
   const combined = JSON.stringify({ header: decoded.header, payload: decoded.payload }, null, 2);
 
   return (
     <div className="flex flex-col gap-6" data-testid="decode-result">
       {decoded.warnings.length > 0 ? (
         <Alert variant="info">
-          <AlertDescription>{decoded.warnings.join(" ")}</AlertDescription>
+          <AlertDescription>{decoded.warnings.map(tm).join(" ")}</AlertDescription>
         </Alert>
       ) : null}
 
       <Card>
         <CardHeader>
-          <CardTitle>Token structure</CardTitle>
+          <CardTitle>{t("Token structure")}</CardTitle>
           <CardDescription>
-            {decoded.raw.length.toLocaleString("en-US")} characters · header{" "}
-            {decoded.segments.header.length} · payload {decoded.segments.payload.length} · signature{" "}
-            {decoded.segments.signature.length} chars ({decoded.signatureBytes} bytes)
+            {t(
+              "{total} characters · header {header} · payload {payload} · signature {signature} chars ({bytes} bytes)",
+              {
+                total: decoded.raw.length.toLocaleString("en-US"),
+                header: decoded.segments.header.length,
+                payload: decoded.segments.payload.length,
+                signature: decoded.segments.signature.length,
+                bytes: decoded.signatureBytes,
+              },
+            )}
           </CardDescription>
           <CardAction className="flex flex-wrap gap-2">
             <Badge variant="outline" className="font-mono" data-testid="decoded-alg">
               {alg}
             </Badge>
-            <Badge variant="secondary">Not verified</Badge>
+            <Badge variant="secondary">{t("Not verified")}</Badge>
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
@@ -97,10 +109,14 @@ function DecodedResult({
             <div className="flex flex-wrap gap-2">
               <CopyButton
                 value={combined}
-                label="Copy decoded JSON"
-                toastLabel="Decoded JSON copied"
+                label={t("Copy decoded JSON")}
+                toastLabel={t("Decoded JSON copied")}
               />
-              <CopyButton value={decoded.raw} label="Copy token" toastLabel="Token copied" />
+              <CopyButton
+                value={decoded.raw}
+                label={t("Copy token")}
+                toastLabel={t("Token copied")}
+              />
               <SaveToHistoryButton token={decoded.raw} source="decoder" />
             </div>
           </div>
@@ -112,14 +128,14 @@ function DecodedResult({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <span className="bg-jwt-header size-2.5 rounded-full" aria-hidden />
-              Header
+              {t("Header")}
             </CardTitle>
-            <CardDescription>Algorithm & token type</CardDescription>
+            <CardDescription>{t("Algorithm & token type")}</CardDescription>
             <CardAction>
               <CopyButton
                 value={decoded.headerJson}
-                label="Copy header"
-                toastLabel="Header copied"
+                label={t("Copy header")}
+                toastLabel={t("Header copied")}
                 iconOnly
                 variant="ghost"
               />
@@ -128,7 +144,7 @@ function DecodedResult({
           <CardContent>
             <JsonView
               value={decoded.headerJson}
-              label="Decoded header JSON"
+              label={t("Decoded header JSON")}
               testId="decoded-header"
             />
           </CardContent>
@@ -138,14 +154,14 @@ function DecodedResult({
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <span className="bg-jwt-payload size-2.5 rounded-full" aria-hidden />
-              Payload
+              {t("Payload")}
             </CardTitle>
-            <CardDescription>Claims (unverified)</CardDescription>
+            <CardDescription>{t("Claims (unverified)")}</CardDescription>
             <CardAction>
               <CopyButton
                 value={decoded.payloadJson}
-                label="Copy payload"
-                toastLabel="Payload copied"
+                label={t("Copy payload")}
+                toastLabel={t("Payload copied")}
                 iconOnly
                 variant="ghost"
               />
@@ -154,7 +170,7 @@ function DecodedResult({
           <CardContent>
             <JsonView
               value={decoded.payloadJson}
-              label="Decoded payload JSON"
+              label={t("Decoded payload JSON")}
               testId="decoded-payload"
             />
           </CardContent>
@@ -165,16 +181,18 @@ function DecodedResult({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <span className="bg-jwt-signature size-2.5 rounded-full" aria-hidden />
-            Signature
+            {t("Signature")}
           </CardTitle>
           <CardDescription>
-            Raw Base64URL signature. It can only be checked with the correct key on the Verify page.
+            {t(
+              "Raw Base64URL signature. It can only be checked with the correct key on the Verify page.",
+            )}
           </CardDescription>
           <CardAction>
             <CopyButton
               value={decoded.segments.signature}
-              label="Copy signature"
-              toastLabel="Signature copied"
+              label={t("Copy signature")}
+              toastLabel={t("Signature copied")}
               iconOnly
               variant="ghost"
             />
@@ -185,7 +203,7 @@ function DecodedResult({
             className="bg-muted/40 text-jwt-signature token-break rounded-md border p-3 font-mono text-[13px]"
             data-testid="decoded-signature"
           >
-            {decoded.segments.signature || "(empty – unsigned token)"}
+            {decoded.segments.signature || t("(empty – unsigned token)")}
           </p>
           <div className="flex flex-wrap gap-2">
             <OpenInButtons token={decoded.raw} targets={["verify", "inspector", "claims"]} />
@@ -195,9 +213,9 @@ function DecodedResult({
 
       <Card>
         <CardHeader>
-          <CardTitle>Structural checks</CardTitle>
+          <CardTitle>{t("Structural checks")}</CardTitle>
           <CardDescription>
-            Format checks only – not claim validation and not signature verification.
+            {t("Format checks only – not claim validation and not signature verification.")}
           </CardDescription>
         </CardHeader>
         <CardContent>

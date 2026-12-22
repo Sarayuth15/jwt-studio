@@ -3,6 +3,7 @@
 import { ClipboardPaste, Eraser } from "lucide-react";
 import { useId } from "react";
 import { toast } from "sonner";
+import { useI18n } from "@/hooks/use-i18n";
 import { Button } from "@/components/ui/button";
 import { Label, NativeSelect, Textarea } from "@/components/ui/form-controls";
 import { SAMPLE_TOKENS, type SampleToken } from "@/lib/jwt/samples";
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 export function SampleSelect({
   onSelect,
-  label = "Load sample",
+  label: customLabel,
   testId,
   className,
 }: {
@@ -19,6 +20,8 @@ export function SampleSelect({
   testId?: string;
   className?: string;
 }) {
+  const { t, tData } = useI18n();
+  const label = customLabel ?? t("Load sample");
   return (
     <NativeSelect
       aria-label={label}
@@ -33,7 +36,7 @@ export function SampleSelect({
       <option value="">{label}…</option>
       {SAMPLE_TOKENS.map((s) => (
         <option key={s.id} value={s.id}>
-          {s.title}
+          {tData(s.title)}
         </option>
       ))}
     </NativeSelect>
@@ -62,6 +65,7 @@ export function TokenInput({
   rows?: number;
   autoFocus?: boolean;
 }) {
+  const { t } = useI18n();
   const id = useId();
   const trimmed = value.trim();
   const segments = trimmed ? trimmed.split(".").length : 0;
@@ -88,16 +92,16 @@ export function TokenInput({
                 const text = await navigator.clipboard.readText();
                 onChange(text.trim());
               } catch {
-                toast.error("Clipboard read was blocked. Paste with Ctrl/⌘+V instead.");
+                toast.error(t("Clipboard read was blocked. Paste with Ctrl/⌘+V instead."));
               }
             }}
           >
             <ClipboardPaste />
-            Paste
+            {t("Paste")}
           </Button>
           <Button variant="ghost" size="sm" onClick={() => onChange("")} disabled={!value}>
             <Eraser />
-            Clear
+            {t("Clear")}
           </Button>
         </div>
       </div>
@@ -106,7 +110,7 @@ export function TokenInput({
         data-testid={testId}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="eyJhbGciOi…  (paste a JWT – a 'Bearer ' prefix is removed automatically)"
+        placeholder={t("eyJhbGciOi…  (paste a JWT – a 'Bearer ' prefix is removed automatically)")}
         rows={rows}
         autoFocus={autoFocus}
         spellCheck={false}
@@ -117,8 +121,13 @@ export function TokenInput({
       />
       <p className="text-muted-foreground text-xs" aria-live="polite">
         {trimmed
-          ? `${trimmed.length.toLocaleString("en-US")} characters · ${segments} segment${segments === 1 ? "" : "s"}`
-          : "No token yet"}
+          ? t(
+              segments === 1
+                ? "{count} characters · {segments} segment"
+                : "{count} characters · {segments} segments",
+              { count: trimmed.length.toLocaleString("en-US"), segments },
+            )
+          : t("No token yet")}
       </p>
     </div>
   );

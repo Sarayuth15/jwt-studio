@@ -1,5 +1,6 @@
 import { compactVerify, decodeJwt as joseDecode, decodeProtectedHeader } from "jose";
 import { describe, expect, it } from "vitest";
+import { formatMessage } from "@/lib/i18n/translate";
 import { buildClaims, parseClaimValue, signJwt, validateForSigning } from "@/lib/jwt/encode";
 import { JwtStudioError } from "@/lib/jwt/errors";
 import { generateTestKeyPair, generateTestSecret, secretToBytes } from "@/lib/jwt/keys";
@@ -38,8 +39,9 @@ describe("JWT encoding", () => {
 
   it("warns about short HMAC secrets and missing exp", async () => {
     const { warnings } = await signJwt({ alg: "HS256", header: {}, payload: {}, key: "short" });
-    expect(warnings.join(" ")).toMatch(/at least 32 bytes/);
-    expect(warnings.join(" ")).toMatch(/never expires/);
+    const text = warnings.map((w) => formatMessage("en", w)).join(" ");
+    expect(text).toMatch(/at least 32 bytes/);
+    expect(text).toMatch(/never expires/);
   });
 
   it.each([

@@ -14,9 +14,15 @@ import type {
   RegisteredClaim,
   TimeWindow,
 } from "@/types/jwt";
-import { formatDuration, formatUtc, isNumericDate, nowInSeconds } from "./time";
+import type { MessageId } from "@/lib/i18n/km";
+import { duration, msg, type Message } from "@/lib/i18n/message";
+import { formatUtc, isNumericDate, nowInSeconds } from "./time";
 
-export const REGISTERED_CLAIMS: { claim: RegisteredClaim; label: string; description: string }[] = [
+export const REGISTERED_CLAIMS: {
+  claim: RegisteredClaim;
+  label: MessageId;
+  description: string;
+}[] = [
   { claim: "iss", label: "Issuer", description: "Who issued the token." },
   { claim: "sub", label: "Subject", description: "Who the token is about (usually a user id)." },
   { claim: "aud", label: "Audience", description: "Who the token is intended for." },
@@ -28,7 +34,7 @@ export const REGISTERED_CLAIMS: { claim: RegisteredClaim; label: string; descrip
 
 export const CLAIM_LABELS = Object.fromEntries(
   REGISTERED_CLAIMS.map((c) => [c.claim, c.label]),
-) as Record<RegisteredClaim, string>;
+) as Record<RegisteredClaim, MessageId>;
 
 export interface ClaimsValidationOptions {
   /** Current time in milliseconds. Passed in explicitly so results are deterministic. */
@@ -60,7 +66,7 @@ function result(
   claim: RegisteredClaim,
   status: ClaimStatus,
   value: JsonValue | undefined,
-  message: string,
+  message: Message,
   required: boolean,
 ): ClaimResult {
   return { claim, label: CLAIM_LABELS[claim], status, value, message, required };
@@ -77,13 +83,13 @@ export function validateClaims(
   const expectedAudience = (options.expectedAudience ?? []).filter(Boolean);
   const results: ClaimResult[] = [];
 
-  const missing = (claim: RegisteredClaim, optionalMessage: string) => {
+  const missing = (claim: RegisteredClaim, optionalMessage: Message) => {
     const isRequired = required.has(claim);
     return result(
       claim,
       isRequired ? "invalid" : "missing",
       undefined,
-      isRequired ? `'${claim}' is required but missing.` : optionalMessage,
+      isRequired ? msg("'{claim}' is required but missing.", { claim }) : optionalMessage,
       isRequired,
     );
   };
@@ -95,7 +101,7 @@ export function validateClaims(
     results.push(
       missing(
         "exp",
-        "No expiration. The token never expires on its own – risky for access tokens.",
+        msg("No expiration. The token never expires on its own – risky for access tokens."),
       ),
     );
   } else if (!isNumericDate(exp)) {
@@ -104,7 +110,7 @@ export function validateClaims(
         "exp",
         "invalid",
         exp,
-        "'exp' must be a NumericDate (seconds since epoch).",
+        msg("'{claim}' must be a NumericDate (seconds since epoch).", { claim: "exp" }),
         required.has("exp"),
       ),
     );
@@ -116,7 +122,10 @@ export function validateClaims(
           "exp",
           "invalid",
           exp,
-          `Expired ${formatDuration(now - exp)} ago (${formatUtc(exp)}).`,
+          msg("Expired {duration} ago ({time}).", {
+            duration: duration(now - exp),
+            time: formatUtc(exp),
+          }),
           required.has("exp"),
         ),
       );
@@ -126,7 +135,10 @@ export function validateClaims(
           "exp",
           "valid",
           exp,
-          `Expires in ${formatDuration(exp - now)} (${formatUtc(exp)}).`,
+          msg("Expires in {duration} ({time}).", {
+            duration: duration(exp - now),
+            time: formatUtc(exp),
+          }),
           required.has("exp"),
         ),
       );
@@ -137,14 +149,14 @@ export function validateClaims(
   let secondsUntilNotBefore: number | undefined;
   const nbf = payload.nbf;
   if (nbf === undefined) {
-    results.push(missing("nbf", "No 'not before' time. The token is usable immediately."));
+    results.push(missing("nbf", msg("No 'not before' time. The token is usable immediately.")));
   } else if (!isNumericDate(nbf)) {
     results.push(
       result(
         "nbf",
         "invalid",
         nbf,
-        "'nbf' must be a NumericDate (seconds since epoch).",
+        msg("'{claim}' must be a NumericDate (seconds since epoch).", { claim: "nbf" }),
         required.has("nbf"),
       ),
     );
@@ -156,13 +168,22 @@ export function validateClaims(
           "nbf",
           "invalid",
           nbf,
-          `Not valid yet – becomes valid in ${formatDuration(nbf - now)} (${formatUtc(nbf)}).`,
+          msg("Not valid yet – becomes valid in {duration} ({time}).", {
+            duration: duration(nbf - now),
+            time: formatUtc(nbf),
+          }),
           required.has("nbf"),
         ),
       );
     } else {
       results.push(
-        result("nbf", "valid", nbf, `Valid since ${formatUtc(nbf)}.`, required.has("nbf")),
+        result(
+          "nbf",
+          "valid",
+          nbf,
+          msg("Valid since {time}.", { time: formatUtc(nbf) }),
+          required.has("nbf"),
+        ),
       );
     }
   }
@@ -170,14 +191,14 @@ export function validateClaims(
   // --- iat ---------------------------------------------------------------
   const iat = payload.iat;
   if (iat === undefined) {
-    results.push(missing("iat", "No 'issued at' time. Token age cannot be determined."));
+    results.push(missing("iat", msg("No 'issued at' time. Token age cannot be determined.")));
   } else if (!isNumericDate(iat)) {
     results.push(
       result(
         "iat",
         "invalid",
         iat,
-        "'iat' must be a NumericDate (seconds since epoch).",
+        msg("'{claim}' must be a NumericDate (seconds since epoch).", { claim: "iat" }),
         required.has("iat"),
       ),
     );
@@ -187,7 +208,7 @@ export function validateClaims(
         "iat",
         "warning",
         iat,
-        `Issued in the future (${formatUtc(iat)}). Check the issuer's clock.`,
+        msg("Issued in the future ({time}). Check the issuer's clock.", { time: formatUtc(iat) }),
         required.has("iat"),
       ),
     );
@@ -200,7 +221,9 @@ export function validateClaims(
         "iat",
         "invalid",
         iat,
-        `Token is ${formatDuration(now - iat)} old, older than the allowed maximum.`,
+        msg("Token is {duration} old, older than the allowed maximum.", {
+          duration: duration(now - iat),
+        }),
         required.has("iat"),
       ),
     );
@@ -210,7 +233,7 @@ export function validateClaims(
         "iat",
         "warning",
         iat,
-        "'iat' is after 'exp', which is inconsistent.",
+        msg("'iat' is after 'exp', which is inconsistent."),
         required.has("iat"),
       ),
     );
@@ -220,7 +243,10 @@ export function validateClaims(
         "iat",
         "valid",
         iat,
-        `Issued ${formatDuration(now - iat)} ago (${formatUtc(iat)}).`,
+        msg("Issued {duration} ago ({time}).", {
+          duration: duration(now - iat),
+          time: formatUtc(iat),
+        }),
         required.has("iat"),
       ),
     );
@@ -231,28 +257,42 @@ export function validateClaims(
   if (iss === undefined) {
     results.push(
       expectedIssuer.length
-        ? result("iss", "invalid", undefined, "An issuer is expected but 'iss' is missing.", true)
+        ? result(
+            "iss",
+            "invalid",
+            undefined,
+            msg("An issuer is expected but 'iss' is missing."),
+            true,
+          )
         : missing(
             "iss",
-            "No issuer. Consider including 'iss' so verifiers can check who issued the token.",
+            msg("No issuer. Consider including 'iss' so verifiers can check who issued the token."),
           ),
     );
   } else if (typeof iss !== "string") {
-    results.push(result("iss", "invalid", iss, "'iss' must be a string.", required.has("iss")));
+    results.push(
+      result(
+        "iss",
+        "invalid",
+        iss,
+        msg("'{claim}' must be a string.", { claim: "iss" }),
+        required.has("iss"),
+      ),
+    );
   } else if (expectedIssuer.length === 0) {
     results.push(
       result(
         "iss",
         "not-checked",
         iss,
-        "Present. No expected issuer configured, so it was not compared.",
+        msg("Present. No expected issuer configured, so it was not compared."),
         required.has("iss"),
       ),
     );
   } else if (expectedIssuer.includes(iss)) {
-    results.push(result("iss", "valid", iss, "Matches the expected issuer.", true));
+    results.push(result("iss", "valid", iss, msg("Matches the expected issuer."), true));
   } else {
-    results.push(result("iss", "invalid", iss, "Does not match the expected issuer.", true));
+    results.push(result("iss", "invalid", iss, msg("Does not match the expected issuer."), true));
   }
 
   // --- aud ---------------------------------------------------------------
@@ -260,10 +300,18 @@ export function validateClaims(
   if (aud === undefined) {
     results.push(
       expectedAudience.length
-        ? result("aud", "invalid", undefined, "An audience is expected but 'aud' is missing.", true)
+        ? result(
+            "aud",
+            "invalid",
+            undefined,
+            msg("An audience is expected but 'aud' is missing."),
+            true,
+          )
         : missing(
             "aud",
-            "No audience. Without 'aud', a token for one service could be replayed against another.",
+            msg(
+              "No audience. Without 'aud', a token for one service could be replayed against another.",
+            ),
           ),
     );
   } else if (!(
@@ -275,7 +323,7 @@ export function validateClaims(
         "aud",
         "invalid",
         aud,
-        "'aud' must be a string or an array of strings.",
+        msg("'aud' must be a string or an array of strings."),
         required.has("aud"),
       ),
     );
@@ -287,19 +335,19 @@ export function validateClaims(
           "aud",
           "not-checked",
           aud,
-          "Present. No expected audience configured, so it was not compared.",
+          msg("Present. No expected audience configured, so it was not compared."),
           required.has("aud"),
         ),
       );
     } else if (audiences.some((a) => expectedAudience.includes(a))) {
-      results.push(result("aud", "valid", aud, "Contains an expected audience.", true));
+      results.push(result("aud", "valid", aud, msg("Contains an expected audience."), true));
     } else {
       results.push(
         result(
           "aud",
           "invalid",
           aud,
-          "None of the token audiences match the expected audience.",
+          msg("None of the token audiences match the expected audience."),
           true,
         ),
       );
@@ -311,20 +359,36 @@ export function validateClaims(
   if (sub === undefined) {
     results.push(
       options.expectedSubject
-        ? result("sub", "invalid", undefined, "A subject is expected but 'sub' is missing.", true)
-        : missing("sub", "No subject."),
+        ? result(
+            "sub",
+            "invalid",
+            undefined,
+            msg("A subject is expected but 'sub' is missing."),
+            true,
+          )
+        : missing("sub", msg("No subject.")),
     );
   } else if (typeof sub !== "string") {
-    results.push(result("sub", "invalid", sub, "'sub' must be a string.", required.has("sub")));
+    results.push(
+      result(
+        "sub",
+        "invalid",
+        sub,
+        msg("'{claim}' must be a string.", { claim: "sub" }),
+        required.has("sub"),
+      ),
+    );
   } else if (options.expectedSubject && sub !== options.expectedSubject) {
-    results.push(result("sub", "invalid", sub, "Does not match the expected subject.", true));
+    results.push(result("sub", "invalid", sub, msg("Does not match the expected subject."), true));
   } else {
     results.push(
       result(
         "sub",
         "valid",
         sub,
-        options.expectedSubject ? "Matches the expected subject." : "Present and a string.",
+        options.expectedSubject
+          ? msg("Matches the expected subject.")
+          : msg("Present and a string."),
         required.has("sub"),
       ),
     );
@@ -333,16 +397,24 @@ export function validateClaims(
   // --- jti ---------------------------------------------------------------
   const jti = payload.jti;
   if (jti === undefined) {
-    results.push(missing("jti", "No JWT ID. Replay detection by id is not possible."));
+    results.push(missing("jti", msg("No JWT ID. Replay detection by id is not possible.")));
   } else if (typeof jti !== "string") {
-    results.push(result("jti", "invalid", jti, "'jti' must be a string.", required.has("jti")));
+    results.push(
+      result(
+        "jti",
+        "invalid",
+        jti,
+        msg("'{claim}' must be a string.", { claim: "jti" }),
+        required.has("jti"),
+      ),
+    );
   } else {
     results.push(
       result(
         "jti",
         "valid",
         jti,
-        "Present. Replay protection requires the server to track used ids.",
+        msg("Present. Replay protection requires the server to track used ids."),
         required.has("jti"),
       ),
     );

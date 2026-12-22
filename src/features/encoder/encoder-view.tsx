@@ -3,6 +3,8 @@
 import { CircleX, Dices, Loader2, PenLine, Plus } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { T } from "@/components/i18n/t";
+import { useI18n } from "@/hooks/use-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,8 +22,9 @@ import { SigningKeyInput } from "@/components/jwt/key-input";
 import { ProductionSecretWarning } from "@/components/jwt/notices";
 import { isHmacAlgorithm, type SupportedAlgorithm } from "@/lib/jwt/algorithms";
 import { buildClaims, signJwt } from "@/lib/jwt/encode";
+import { msg, type Message } from "@/lib/i18n/message";
 import { toSafeMessage } from "@/lib/jwt/errors";
-import { formatZodIssues, jsonObjectText } from "@/lib/jwt/schemas";
+import { jsonObjectText, zodIssueMessages } from "@/lib/jwt/schemas";
 import type { SecretEncoding } from "@/types/jwt";
 import { SignedTokenOutput, type SignedOutput } from "./signed-token-output";
 
@@ -46,13 +49,14 @@ function withAlg(headerText: string, alg: SupportedAlgorithm): string {
 }
 
 export function EncoderView() {
+  const { t, tm } = useI18n();
   const [alg, setAlg] = useState<SupportedAlgorithm>("HS256");
   const [headerText, setHeaderText] = useState(INITIAL_HEADER);
   const [payloadText, setPayloadText] = useState(INITIAL_PAYLOAD);
   const [key, setKey] = useState("");
   const [encoding, setEncoding] = useState<SecretEncoding>("utf8");
   const [publicKey, setPublicKey] = useState("");
-  const [errors, setErrors] = useState<string[]>([]);
+  const [errors, setErrors] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [output, setOutput] = useState<SignedOutput | null>(null);
 
@@ -73,8 +77,8 @@ export function EncoderView() {
     const header = jsonObjectText("Header").safeParse(headerText);
     const payload = jsonObjectText("Payload").safeParse(payloadText);
     const problems = [
-      ...(header.success ? [] : formatZodIssues(header.error)),
-      ...(payload.success ? [] : formatZodIssues(payload.error)),
+      ...(header.success ? [] : zodIssueMessages(header.error, "Header")),
+      ...(payload.success ? [] : zodIssueMessages(payload.error, "Claim")),
     ];
     if (!header.success || !payload.success) {
       setErrors(problems);
@@ -99,9 +103,9 @@ export function EncoderView() {
             ? { keyMode: "public", key: publicKey, secretEncoding: "utf8" }
             : null,
       });
-      toast.success("Token signed locally");
+      toast.success(t("Token signed locally"));
     } catch (error) {
-      setErrors([toSafeMessage(error, "Signing failed.")]);
+      setErrors([toSafeMessage(error, msg("Signing failed."))]);
     } finally {
       setBusy(false);
     }
@@ -116,11 +120,10 @@ export function EncoderView() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <span className="bg-jwt-header size-2.5 rounded-full" aria-hidden />
-                Header
+                {t("Header")}
               </CardTitle>
               <CardDescription>
-                <code>alg</code> follows the algorithm selector. <code>none</code>,{" "}
-                <code>crit</code> and <code>b64</code> are rejected.
+                <T id="<code>alg</code> follows the algorithm selector. <code>none</code>, <code>crit</code> and <code>b64</code> are rejected." />
               </CardDescription>
               <CardAction>
                 <FormatJsonButton value={headerText} onChange={setHeaderText} />
@@ -130,7 +133,7 @@ export function EncoderView() {
               <JsonEditor
                 value={headerText}
                 onChange={setHeaderText}
-                label="JWT header JSON"
+                label={t("JWT header JSON")}
                 height={140}
                 testId="header-editor"
               />
@@ -140,10 +143,10 @@ export function EncoderView() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <span className="bg-jwt-payload size-2.5 rounded-full" aria-hidden />
-                Payload
+                {t("Payload")}
               </CardTitle>
               <CardDescription>
-                Any JSON object. Registered claims are type-checked before signing.
+                {t("Any JSON object. Registered claims are type-checked before signing.")}
               </CardDescription>
               <CardAction>
                 <FormatJsonButton value={payloadText} onChange={setPayloadText} />
@@ -153,7 +156,7 @@ export function EncoderView() {
               <JsonEditor
                 value={payloadText}
                 onChange={setPayloadText}
-                label="JWT payload JSON"
+                label={t("JWT payload JSON")}
                 height={280}
                 testId="payload-editor"
               />
@@ -166,17 +169,17 @@ export function EncoderView() {
             onApply={(claims) => {
               const parsed = jsonObjectText("Payload").safeParse(payloadText);
               if (!parsed.success) {
-                toast.error("Fix the payload JSON before applying claims.");
+                toast.error(t("Fix the payload JSON before applying claims."));
                 return;
               }
               setPayloadText(JSON.stringify({ ...parsed.data, ...claims }, null, 2));
-              toast.success("Claims applied to payload");
+              toast.success(t("Claims applied to payload"));
             }}
           />
           <Card>
             <CardHeader>
-              <CardTitle>Signing</CardTitle>
-              <CardDescription>Choose the algorithm and provide a test key.</CardDescription>
+              <CardTitle>{t("Signing")}</CardTitle>
+              <CardDescription>{t("Choose the algorithm and provide a test key.")}</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
               <AlgorithmSelect value={alg} onChange={changeAlg} />
@@ -191,7 +194,7 @@ export function EncoderView() {
               />
               <Button onClick={sign} disabled={busy || !key} data-testid="sign-button">
                 {busy ? <Loader2 className="animate-spin" /> : <PenLine />}
-                {busy ? "Signing…" : "Sign token"}
+                {busy ? t("Signing…") : t("Sign token")}
               </Button>
             </CardContent>
           </Card>
@@ -201,11 +204,11 @@ export function EncoderView() {
       {errors.length > 0 ? (
         <Alert variant="destructive" role="alert" data-testid="encode-error">
           <CircleX />
-          <AlertTitle>Cannot sign this token</AlertTitle>
+          <AlertTitle>{t("Cannot sign this token")}</AlertTitle>
           <AlertDescription>
             <ul className="list-disc pl-4">
-              {errors.map((e) => (
-                <li key={e}>{e}</li>
+              {errors.map((e, index) => (
+                <li key={index}>{tm(e)}</li>
               ))}
             </ul>
           </AlertDescription>
@@ -218,6 +221,7 @@ export function EncoderView() {
 }
 
 function ClaimsHelper({ onApply }: { onApply: (claims: Record<string, unknown>) => void }) {
+  const { t } = useI18n();
   const [iss, setIss] = useState("");
   const [sub, setSub] = useState("");
   const [aud, setAud] = useState("");
@@ -230,46 +234,46 @@ function ClaimsHelper({ onApply }: { onApply: (claims: Record<string, unknown>) 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Registered claims</CardTitle>
+        <CardTitle>{t("Registered claims")}</CardTitle>
         <CardDescription>
-          Fill in and apply to merge into the payload. Times are relative to now.
+          {t("Fill in and apply to merge into the payload. Times are relative to now.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-3 sm:grid-cols-2">
         <Field
           id={`${id}-iss`}
-          label="Issuer (iss)"
+          label={t("Issuer (iss)")}
           value={iss}
           onChange={setIss}
           placeholder="https://auth.example.test"
         />
         <Field
           id={`${id}-sub`}
-          label="Subject (sub)"
+          label={t("Subject (sub)")}
           value={sub}
           onChange={setSub}
           placeholder="user_1001"
         />
         <Field
           id={`${id}-aud`}
-          label="Audience (aud)"
+          label={t("Audience (aud)")}
           value={aud}
           onChange={setAud}
           placeholder="api-1, api-2"
         />
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-jti`}>JWT ID (jti)</Label>
+          <Label htmlFor={`${id}-jti`}>{t("JWT ID (jti)")}</Label>
           <div className="flex gap-1.5">
             <Input
               id={`${id}-jti`}
               value={jti}
               onChange={(e) => setJti(e.target.value)}
-              placeholder="unique id"
+              placeholder={t("unique id")}
             />
             <Button
               variant="outline"
               size="icon"
-              aria-label="Generate random jti"
+              aria-label={t("Generate random jti")}
               onClick={() => setJti(crypto.randomUUID())}
             >
               <Dices />
@@ -278,23 +282,23 @@ function ClaimsHelper({ onApply }: { onApply: (claims: Record<string, unknown>) 
         </div>
         <Field
           id={`${id}-exp`}
-          label="Expires in (minutes)"
+          label={t("Expires in (minutes)")}
           value={expMinutes}
           onChange={setExpMinutes}
-          placeholder="blank = no exp"
+          placeholder={t("blank = no exp")}
           type="number"
         />
         <Field
           id={`${id}-nbf`}
-          label="Not before in (minutes)"
+          label={t("Not before in (minutes)")}
           value={nbfMinutes}
           onChange={setNbfMinutes}
-          placeholder="blank = omit"
+          placeholder={t("blank = omit")}
           type="number"
         />
         <Label className="cursor-pointer font-normal sm:col-span-2">
           <Checkbox checked={iat} onCheckedChange={(c) => setIat(c === true)} />
-          Include issued-at (iat) = now
+          {t("Include issued-at (iat) = now")}
         </Label>
         <Button
           variant="secondary"
@@ -317,7 +321,7 @@ function ClaimsHelper({ onApply }: { onApply: (claims: Record<string, unknown>) 
           }
         >
           <Plus />
-          Apply claims to payload
+          {t("Apply claims to payload")}
         </Button>
       </CardContent>
     </Card>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Download, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useI18n } from "@/hooks/use-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import {
 import { ColoredToken } from "@/components/jwt/colored-token";
 import { CopyButton } from "@/components/jwt/copy-button";
 import { OpenInButtons, SaveToHistoryButton } from "@/components/jwt/token-actions";
+import type { Message } from "@/lib/i18n/message";
 import type { HistorySource } from "@/lib/storage/history";
 import { downloadText } from "@/lib/utils";
 import { useWorkspace, type VerificationHandoff } from "@/providers/workspace-provider";
@@ -23,7 +25,7 @@ import { useWorkspace, type VerificationHandoff } from "@/providers/workspace-pr
 export interface SignedOutput {
   token: string;
   alg: string;
-  warnings: string[];
+  warnings: Message[];
   /** Key material to verify with (HMAC secret or public key), kept in memory only. */
   verification: Omit<VerificationHandoff, "token"> | null;
 }
@@ -35,15 +37,18 @@ export function SignedTokenOutput({
   output: SignedOutput;
   source: HistorySource;
 }) {
+  const { t, tm } = useI18n();
   const router = useRouter();
   const { setVerificationHandoff } = useWorkspace();
   return (
     <Card data-testid="signed-output">
       <CardHeader>
-        <CardTitle>Signed token</CardTitle>
+        <CardTitle>{t("Signed token")}</CardTitle>
         <CardDescription>
-          Signed locally with {output.alg} using your key.{" "}
-          {output.token.length.toLocaleString("en-US")} characters.
+          {t("Signed locally with {alg} using your key. {length} characters.", {
+            alg: output.alg,
+            length: output.token.length.toLocaleString("en-US"),
+          })}
         </CardDescription>
         <CardAction>
           <Badge variant="outline" className="font-mono">
@@ -58,13 +63,13 @@ export function SignedTokenOutput({
           value={output.token}
           className="sr-only"
           data-testid="generated-token"
-          aria-label="Generated token"
+          aria-label={t("Generated token")}
         />
         <div className="flex flex-wrap gap-2">
           <CopyButton
             value={output.token}
-            label="Copy token"
-            toastLabel="Token copied"
+            label={t("Copy token")}
+            toastLabel={t("Token copied")}
             variant="default"
           />
           <Button
@@ -76,7 +81,7 @@ export function SignedTokenOutput({
             }
           >
             <Download />
-            Download .txt
+            {t("Download .txt")}
           </Button>
           {output.verification ? (
             <Button
@@ -89,7 +94,7 @@ export function SignedTokenOutput({
               }}
             >
               <ShieldCheck />
-              Verify with this key
+              {t("Verify with this key")}
             </Button>
           ) : null}
           <OpenInButtons token={output.token} targets={["decoder", "inspector"]} />
@@ -98,19 +103,20 @@ export function SignedTokenOutput({
         {output.warnings.length > 0 ? (
           <Alert variant="warning" data-testid="sign-warnings">
             <TriangleAlert />
-            <AlertTitle>Warnings</AlertTitle>
+            <AlertTitle>{t("Warnings")}</AlertTitle>
             <AlertDescription>
               <ul className="list-disc pl-4">
                 {output.warnings.map((w) => (
-                  <li key={w}>{w}</li>
+                  <li key={w.id}>{tm(w)}</li>
                 ))}
               </ul>
             </AlertDescription>
           </Alert>
         ) : null}
         <p className="text-muted-foreground text-xs">
-          Test token only. Do not use for production authentication without proper key management
-          and a security review. The downloaded file contains only the token – never the key.
+          {t(
+            "Test token only. Do not use for production authentication without proper key management and a security review. The downloaded file contains only the token – never the key.",
+          )}
         </p>
       </CardContent>
     </Card>

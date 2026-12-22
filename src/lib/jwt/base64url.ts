@@ -4,12 +4,15 @@
  * producing garbage, which is what `atob` alone would do for some inputs.
  */
 
+import { msg, type Message } from "@/lib/i18n/message";
+import { formatMessage } from "@/lib/i18n/translate";
+
 export class Base64UrlError extends Error {
   constructor(
     public readonly code: "INVALID_BASE64URL" | "INVALID_UTF8",
-    message: string,
+    public readonly detail: Message,
   ) {
-    super(message);
+    super(formatMessage("en", detail));
     this.name = "Base64UrlError";
   }
 }
@@ -26,17 +29,17 @@ export function base64UrlToBytes(value: string): Uint8Array {
   if (value.includes("=")) {
     throw new Base64UrlError(
       "INVALID_BASE64URL",
-      "Contains '=' padding, which is not allowed in JWT Base64URL segments.",
+      msg("Contains '=' padding, which is not allowed in JWT Base64URL segments."),
     );
   }
   if (!BASE64URL_RE.test(value)) {
     throw new Base64UrlError(
       "INVALID_BASE64URL",
-      "Contains characters outside the Base64URL alphabet (A–Z, a–z, 0–9, '-', '_').",
+      msg("Contains characters outside the Base64URL alphabet (A–Z, a–z, 0–9, '-', '_')."),
     );
   }
   if (value.length % 4 === 1) {
-    throw new Base64UrlError("INVALID_BASE64URL", "Has an impossible Base64URL length.");
+    throw new Base64UrlError("INVALID_BASE64URL", msg("Has an impossible Base64URL length."));
   }
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
@@ -44,7 +47,7 @@ export function base64UrlToBytes(value: string): Uint8Array {
   try {
     binary = atob(padded);
   } catch {
-    throw new Base64UrlError("INVALID_BASE64URL", "Is not valid Base64URL.");
+    throw new Base64UrlError("INVALID_BASE64URL", msg("Is not valid Base64URL."));
   }
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -72,6 +75,6 @@ export function decodeBase64UrlUtf8(value: string): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
-    throw new Base64UrlError("INVALID_UTF8", "Does not decode to valid UTF-8 text.");
+    throw new Base64UrlError("INVALID_UTF8", msg("Does not decode to valid UTF-8 text."));
   }
 }

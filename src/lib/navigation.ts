@@ -15,15 +15,17 @@ import {
   Unlock,
 } from "lucide-react";
 
+import type { MessageId } from "@/lib/i18n/km";
+
 export interface NavItem {
   href: string;
-  label: string;
-  description: string;
+  label: MessageId;
+  description: MessageId;
   icon: LucideIcon;
 }
 
 export interface NavGroup {
-  label: string;
+  label: MessageId;
   items: NavItem[];
 }
 
@@ -127,3 +129,20 @@ export const TOOL_ITEMS = ALL_NAV_ITEMS.filter(
   (i) => !["/dashboard", "/about", "/settings"].includes(i.href),
 );
 export const BRAND_ICON = KeyRound;
+
+/** Tab titles per route. Keep in step with each page's `metadata.title`. */
+export const PAGE_TITLES: Record<string, MessageId> = {
+  "/": "JWT Studio – Professional JWT Developer Toolkit",
+  "/dashboard": "Dashboard",
+  "/decoder": "JWT Decoder",
+  "/inspector": "JWT Inspector",
+  "/encoder": "JWT Encoder",
+  "/verify": "Verify Signature",
+  "/claims": "Claims Validator",
+  "/generator": "JWT Generator",
+  "/compare": "JWT Compare",
+  "/history": "Token History",
+  "/learn": "JWT Learning Center",
+  "/settings": "Settings",
+  "/about": "About JWT Studio",
+};

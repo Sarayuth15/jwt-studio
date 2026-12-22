@@ -9,7 +9,7 @@ export function isNumericDate(value: unknown): value is number {
 }
 
 /** Valid NumericDate range that JavaScript `Date` can represent. */
-function toDate(seconds: number): Date | null {
+export function toDate(seconds: number): Date | null {
   const date = new Date(seconds * 1000);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -35,16 +35,21 @@ export function formatLocal(seconds: number, locale?: string, timeZone?: string)
   }).format(date);
 }
 
+/** Text appended to each number of a duration. */
+export type DurationUnits = Record<"y" | "d" | "h" | "m" | "s", string>;
+
+const SHORT_UNITS: DurationUnits = { y: "y", d: "d", h: "h", m: "m", s: "s" };
+
 /** Human duration, e.g. `2d 3h 4m 5s`. Uses the absolute value. */
-export function formatDuration(totalSeconds: number): string {
+export function formatDuration(totalSeconds: number, labels = SHORT_UNITS): string {
   let s = Math.floor(Math.abs(totalSeconds));
-  if (s === 0) return "0s";
+  if (s === 0) return `0${labels.s}`;
   const units: [string, number][] = [
-    ["y", 365 * 24 * 3600],
-    ["d", 24 * 3600],
-    ["h", 3600],
-    ["m", 60],
-    ["s", 1],
+    [labels.y, 365 * 24 * 3600],
+    [labels.d, 24 * 3600],
+    [labels.h, 3600],
+    [labels.m, 60],
+    [labels.s, 1],
   ];
   const parts: string[] = [];
   for (const [label, size] of units) {
@@ -55,13 +60,6 @@ export function formatDuration(totalSeconds: number): string {
     if (parts.length === 3) break;
   }
   return parts.join(" ");
-}
-
-/** `in 5m 3s` or `2h 1m ago`. */
-export function formatRelative(targetSeconds: number, nowSeconds: number): string {
-  const delta = targetSeconds - nowSeconds;
-  if (delta === 0) return "now";
-  return delta > 0 ? `in ${formatDuration(delta)}` : `${formatDuration(delta)} ago`;
 }
 
 export const TIME_CLAIMS = ["exp", "nbf", "iat"] as const;

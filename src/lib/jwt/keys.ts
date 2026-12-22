@@ -16,6 +16,7 @@ import {
   type JSONWebKeySet,
   type JWK,
 } from "jose";
+import { msg, type Message } from "@/lib/i18n/message";
 import type { SecretEncoding } from "@/types/jwt";
 import {
   ALGORITHM_INFO,
@@ -54,7 +55,10 @@ function tryParseJson(input: string): unknown {
   try {
     return JSON.parse(trimmed);
   } catch {
-    throw new JwtStudioError("KEY_INVALID", "The key looks like JSON but could not be parsed.");
+    throw new JwtStudioError(
+      "KEY_INVALID",
+      msg("The key looks like JSON but could not be parsed."),
+    );
   }
 }
 
@@ -76,11 +80,13 @@ export function looksLikeAsymmetricKey(input: string): boolean {
 
 /** Convert a user-supplied HMAC secret into bytes. */
 export function secretToBytes(secret: string, encoding: SecretEncoding = "utf8"): Uint8Array {
-  if (!secret) throw new JwtStudioError("KEY_MISSING", "Enter an HMAC secret.");
+  if (!secret) throw new JwtStudioError("KEY_MISSING", msg("Enter an HMAC secret."));
   if (looksLikeAsymmetricKey(secret)) {
     throw new JwtStudioError(
       "KEY_MISMATCH",
-      "This looks like an RSA/EC/OKP key, not an HMAC secret. JWT Studio refuses to use asymmetric key material as an HMAC secret (that is the classic algorithm-confusion attack).",
+      msg(
+        "This looks like an RSA/EC/OKP key, not an HMAC secret. JWT Studio refuses to use asymmetric key material as an HMAC secret (that is the classic algorithm-confusion attack).",
+      ),
     );
   }
   switch (encoding) {
@@ -89,7 +95,7 @@ export function secretToBytes(secret: string, encoding: SecretEncoding = "utf8")
     case "hex": {
       const clean = secret.trim();
       if (!/^(?:[0-9a-fA-F]{2})+$/.test(clean)) {
-        throw new JwtStudioError("KEY_INVALID", "The secret is not valid hexadecimal.");
+        throw new JwtStudioError("KEY_INVALID", msg("The secret is not valid hexadecimal."));
       }
       const bytes = new Uint8Array(clean.length / 2);
       for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
@@ -101,17 +107,23 @@ export function secretToBytes(secret: string, encoding: SecretEncoding = "utf8")
       try {
         return base64UrlToBytes(clean);
       } catch {
-        throw new JwtStudioError("KEY_INVALID", `The secret is not valid ${encoding}.`);
+        throw new JwtStudioError(
+          "KEY_INVALID",
+          msg("The secret is not valid {encoding}.", { encoding }),
+        );
       }
     }
   }
 }
 
 /** Warning text when an HMAC secret is shorter than RFC 7518 requires. */
-export function hmacSecretWarning(alg: SupportedAlgorithm, bytes: Uint8Array): string | null {
+export function hmacSecretWarning(alg: SupportedAlgorithm, bytes: Uint8Array): Message | null {
   const min = ALGORITHM_INFO[alg].minSecretBytes;
   if (min && bytes.length < min) {
-    return `The secret is ${bytes.length} bytes; RFC 7518 requires at least ${min} bytes for ${alg}. Short secrets can be brute-forced.`;
+    return msg(
+      "The secret is {actual} bytes; RFC 7518 requires at least {min} bytes for {alg}. Short secrets can be brute-forced.",
+      { actual: bytes.length, min, alg },
+    );
   }
   return null;
 }
@@ -120,7 +132,10 @@ function assertNoUnsupportedPem(label: PemLabel) {
   if (label === "RSA PRIVATE KEY" || label === "RSA PUBLIC KEY" || label === "EC PRIVATE KEY") {
     throw new JwtStudioError(
       "KEY_UNSUPPORTED_FORMAT",
-      `'${label}' (PKCS#1/SEC1) PEM is not supported. Convert it to PKCS#8 (private) or SPKI (public).`,
+      msg(
+        "'{label}' (PKCS#1/SEC1) PEM is not supported. Convert it to PKCS#8 (private) or SPKI (public).",
+        { label },
+      ),
       label.includes("PRIVATE")
         ? "openssl pkcs8 -topk8 -nocrypt -in key.pem -out key.pk8.pem"
         : "openssl rsa -RSAPublicKey_in -in pub.pem -pubout -out pub.spki.pem",
@@ -129,7 +144,7 @@ function assertNoUnsupportedPem(label: PemLabel) {
   if (label === "ENCRYPTED PRIVATE KEY") {
     throw new JwtStudioError(
       "KEY_UNSUPPORTED_FORMAT",
-      "Encrypted private keys are not supported. Use an unencrypted PKCS#8 test key.",
+      msg("Encrypted private keys are not supported. Use an unencrypted PKCS#8 test key."),
     );
   }
 }
@@ -140,7 +155,15 @@ function describeImportFailure(
 ): JwtStudioError {
   return new JwtStudioError(
     "KEY_MISMATCH",
-    `The ${kind} key could not be used with ${alg}. ${alg} requires a ${ALGORITHM_INFO[alg].keyType} key – check that the key type and algorithm match.`,
+    kind === "private"
+      ? msg(
+          "The private key could not be used with {alg}. {alg} requires a {keyType} key – check that the key type and algorithm match.",
+          { alg, keyType: msg(ALGORITHM_INFO[alg].keyType) },
+        )
+      : msg(
+          "The public key could not be used with {alg}. {alg} requires a {keyType} key – check that the key type and algorithm match.",
+          { alg, keyType: msg(ALGORITHM_INFO[alg].keyType) },
+        ),
   );
 }
 
@@ -153,18 +176,22 @@ export async function importSigningKey(
   if (isHmacAlgorithm(alg)) return secretToBytes(keyInput, secretEncoding);
 
   const input = keyInput.trim();
-  if (!input) throw new JwtStudioError("KEY_MISSING", `Enter a private key for ${alg}.`);
+  if (!input)
+    throw new JwtStudioError("KEY_MISSING", msg("Enter a private key for {alg}.", { alg }));
 
   const json = tryParseJson(input);
   if (json !== undefined) {
     const jwk = json as JWK;
     if (jwk.kty === "oct") {
-      throw new JwtStudioError("KEY_MISMATCH", `A symmetric (oct) JWK cannot be used with ${alg}.`);
+      throw new JwtStudioError(
+        "KEY_MISMATCH",
+        msg("A symmetric (oct) JWK cannot be used with {alg}.", { alg }),
+      );
     }
     if (!("d" in jwk)) {
       throw new JwtStudioError(
         "KEY_MISMATCH",
-        "This JWK has no private part ('d'). Signing needs a private key.",
+        msg("This JWK has no private part ('d'). Signing needs a private key."),
       );
     }
     try {
@@ -178,14 +205,14 @@ export async function importSigningKey(
   if (!label) {
     throw new JwtStudioError(
       "KEY_UNSUPPORTED_FORMAT",
-      "Expected a PKCS#8 PEM private key ('-----BEGIN PRIVATE KEY-----') or a private JWK.",
+      msg("Expected a PKCS#8 PEM private key ('-----BEGIN PRIVATE KEY-----') or a private JWK."),
     );
   }
   assertNoUnsupportedPem(label);
   if (label !== "PRIVATE KEY") {
     throw new JwtStudioError(
       "KEY_MISMATCH",
-      `Signing needs a private key, but a '${label}' was provided.`,
+      msg("Signing needs a private key, but a '{label}' was provided.", { label }),
     );
   }
   try {
@@ -196,7 +223,7 @@ export async function importSigningKey(
 }
 
 export type VerificationKey =
-  | { kind: "secret"; key: Uint8Array; warning: string | null }
+  | { kind: "secret"; key: Uint8Array; warning: Message | null }
   | { kind: "public"; key: CryptoKey }
   | { kind: "jwks"; key: ReturnType<typeof createLocalJWKSet>; count: number };
 
@@ -215,7 +242,8 @@ export async function importVerificationKey(
   }
 
   const input = keyInput.trim();
-  if (!input) throw new JwtStudioError("KEY_MISSING", `Enter a public key for ${alg}.`);
+  if (!input)
+    throw new JwtStudioError("KEY_MISSING", msg("Enter a public key for {alg}.", { alg }));
 
   const json = tryParseJson(input);
   if (json !== undefined) {
@@ -224,29 +252,34 @@ export async function importVerificationKey(
       if (keys.some((k) => k.kty === "oct")) {
         throw new JwtStudioError(
           "KEY_MISMATCH",
-          "The JWKS contains symmetric (oct) keys, which cannot verify asymmetric tokens.",
+          msg("The JWKS contains symmetric (oct) keys, which cannot verify asymmetric tokens."),
         );
       }
       if (keys.some((k) => "d" in k)) {
         throw new JwtStudioError(
           "KEY_IS_PRIVATE",
-          "The JWKS contains private key material. Provide public keys only.",
+          msg("The JWKS contains private key material. Provide public keys only."),
         );
       }
       try {
         return { kind: "jwks", key: createLocalJWKSet({ keys }), count: keys.length };
       } catch {
-        throw new JwtStudioError("KEY_INVALID", "The JWKS is not valid.");
+        throw new JwtStudioError("KEY_INVALID", msg("The JWKS is not valid."));
       }
     }
     const jwk = json as JWK;
     if (jwk.kty === "oct") {
-      throw new JwtStudioError("KEY_MISMATCH", `A symmetric (oct) JWK cannot verify ${alg}.`);
+      throw new JwtStudioError(
+        "KEY_MISMATCH",
+        msg("A symmetric (oct) JWK cannot verify {alg}.", { alg }),
+      );
     }
     if ("d" in jwk) {
       throw new JwtStudioError(
         "KEY_IS_PRIVATE",
-        "This JWK contains a private key ('d'). Verification only needs the public key – remove the private members.",
+        msg(
+          "This JWK contains a private key ('d'). Verification only needs the public key – remove the private members.",
+        ),
       );
     }
     try {
@@ -260,14 +293,18 @@ export async function importVerificationKey(
   if (!label) {
     throw new JwtStudioError(
       "KEY_UNSUPPORTED_FORMAT",
-      "Expected an SPKI PEM public key ('-----BEGIN PUBLIC KEY-----'), an X.509 certificate, a public JWK or a JWKS.",
+      msg(
+        "Expected an SPKI PEM public key ('-----BEGIN PUBLIC KEY-----'), an X.509 certificate, a public JWK or a JWKS.",
+      ),
     );
   }
   assertNoUnsupportedPem(label);
   if (label === "PRIVATE KEY") {
     throw new JwtStudioError(
       "KEY_IS_PRIVATE",
-      "This is a private key. Verification only needs the public key – never share private keys to verify tokens.",
+      msg(
+        "This is a private key. Verification only needs the public key – never share private keys to verify tokens.",
+      ),
     );
   }
   try {
@@ -276,7 +313,10 @@ export async function importVerificationKey(
   } catch {
     throw describeImportFailure(alg, "public");
   }
-  throw new JwtStudioError("KEY_UNSUPPORTED_FORMAT", `'${label}' PEM blocks are not supported.`);
+  throw new JwtStudioError(
+    "KEY_UNSUPPORTED_FORMAT",
+    msg("'{label}' PEM blocks are not supported.", { label }),
+  );
 }
 
 export interface TestKeyPair {

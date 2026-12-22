@@ -3,6 +3,7 @@
 import { Eye, EyeOff, KeyRound, Loader2, RefreshCw } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { useI18n } from "@/hooks/use-i18n";
 import { Button } from "@/components/ui/button";
 import { Input, Label, NativeSelect, Textarea } from "@/components/ui/form-controls";
 import {
@@ -10,6 +11,7 @@ import {
   type AsymmetricAlgorithm,
   type SupportedAlgorithm,
 } from "@/lib/jwt/algorithms";
+import { msg } from "@/lib/i18n/message";
 import { toSafeMessage } from "@/lib/jwt/errors";
 import { generateTestKeyPair, generateTestSecret, type TestKeyPair } from "@/lib/jwt/keys";
 import type { SecretEncoding } from "@/types/jwt";
@@ -31,7 +33,7 @@ export function SecretInput({
   onChange,
   encoding,
   onEncodingChange,
-  label = "HMAC secret",
+  label,
   testId = "secret-input",
   allowGenerate = false,
 }: {
@@ -43,11 +45,12 @@ export function SecretInput({
   testId?: string;
   allowGenerate?: boolean;
 }) {
+  const { t } = useI18n();
   const id = useId();
   const [visible, setVisible] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>{label ?? t("HMAC secret")}</Label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
           <Input
@@ -56,7 +59,7 @@ export function SecretInput({
             type={visible ? "text" : "password"}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Test secret (memory only)"
+            placeholder={t("Test secret (memory only)")}
             className="pr-10 font-mono"
             {...NO_CAPTURE}
           />
@@ -65,19 +68,19 @@ export function SecretInput({
             size="icon-sm"
             className="absolute top-0.5 right-0.5"
             onClick={() => setVisible((v) => !v)}
-            aria-label={visible ? "Hide secret" : "Show secret"}
+            aria-label={visible ? t("Hide secret") : t("Show secret")}
             aria-pressed={visible}
           >
             {visible ? <EyeOff /> : <Eye />}
           </Button>
         </div>
         <NativeSelect
-          aria-label="Secret encoding"
+          aria-label={t("Secret encoding")}
           value={encoding}
           onChange={(e) => onEncodingChange(e.target.value as SecretEncoding)}
           className="sm:w-36"
         >
-          <option value="utf8">UTF-8 text</option>
+          <option value="utf8">{t("UTF-8 text")}</option>
           <option value="base64">Base64</option>
           <option value="base64url">Base64URL</option>
           <option value="hex">Hex</option>
@@ -92,11 +95,11 @@ export function SecretInput({
             onClick={() => {
               onChange(generateTestSecret(64));
               onEncodingChange("utf8");
-              toast.success("Generated a random 512-bit test secret (in memory only)");
+              toast.success(t("Generated a random 512-bit test secret (in memory only)"));
             }}
           >
             <RefreshCw />
-            Generate random test secret
+            {t("Generate random test secret")}
           </Button>
         </div>
       ) : null}
@@ -156,6 +159,7 @@ export function SigningKeyInput({
   onKeyPairGenerated?: (pair: TestKeyPair) => void;
   publicKey?: string;
 }) {
+  const { t, tm } = useI18n();
   const [busy, setBusy] = useState(false);
 
   if (isHmacAlgorithm(alg)) {
@@ -176,7 +180,7 @@ export function SigningKeyInput({
         value={value}
         onChange={onChange}
         testId="private-key-input"
-        label={`Private key for ${alg} (PKCS#8 PEM or private JWK)`}
+        label={t("Private key for {alg} (PKCS#8 PEM or private JWK)", { alg })}
         placeholder={"-----BEGIN PRIVATE KEY-----\n…\n-----END PRIVATE KEY-----"}
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -191,26 +195,32 @@ export function SigningKeyInput({
               const pair = await generateTestKeyPair(alg as AsymmetricAlgorithm);
               onChange(pair.privateKeyPem);
               onKeyPairGenerated?.(pair);
-              toast.success(`Generated a ${alg} test key pair (in memory only)`);
+              toast.success(t("Generated a {alg} test key pair (in memory only)", { alg }));
             } catch (error) {
-              toast.error(toSafeMessage(error, `This browser cannot generate ${alg} keys.`));
+              toast.error(
+                tm(toSafeMessage(error, msg("This browser cannot generate {alg} keys.", { alg }))),
+              );
             } finally {
               setBusy(false);
             }
           }}
         >
           {busy ? <Loader2 className="animate-spin" /> : <KeyRound />}
-          Generate test key pair
+          {t("Generate test key pair")}
         </Button>
         <span className="text-muted-foreground text-xs">
-          Keys are generated with Web Crypto and never leave this tab.
+          {t("Keys are generated with Web Crypto and never leave this tab.")}
         </span>
       </div>
       {publicKey ? (
         <div className="bg-muted/30 flex flex-col gap-2 rounded-md border p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="text-sm font-medium">Matching public key (share this to verify)</p>
-            <CopyButton value={publicKey} label="Copy public key" toastLabel="Public key copied" />
+            <p className="text-sm font-medium">{t("Matching public key (share this to verify)")}</p>
+            <CopyButton
+              value={publicKey}
+              label={t("Copy public key")}
+              toastLabel={t("Public key copied")}
+            />
           </div>
           <pre className="token-break text-muted-foreground max-h-32 overflow-auto font-mono text-[11px] whitespace-pre-wrap">
             {publicKey}

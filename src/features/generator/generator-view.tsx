@@ -3,6 +3,7 @@
 import { CircleX, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
+import { useI18n } from "@/hooks/use-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +15,8 @@ import { ProductionSecretWarning } from "@/components/jwt/notices";
 import { useSettings } from "@/hooks/use-local-data";
 import { isHmacAlgorithm, type SupportedAlgorithm } from "@/lib/jwt/algorithms";
 import { buildClaims, parseClaimValue, signJwt } from "@/lib/jwt/encode";
+import type { MessageId } from "@/lib/i18n/km";
+import { msg, type Message } from "@/lib/i18n/message";
 import { toSafeMessage } from "@/lib/jwt/errors";
 import type { JsonObject, SecretEncoding } from "@/types/jwt";
 import { SignedTokenOutput, type SignedOutput } from "../encoder/signed-token-output";
@@ -61,7 +64,7 @@ const PRESETS = {
 
 type PresetKey = keyof typeof PRESETS;
 
-const LIFETIMES: [string, string][] = [
+const LIFETIMES: [string, MessageId][] = [
   ["300", "5 minutes"],
   ["900", "15 minutes"],
   ["3600", "1 hour"],
@@ -77,6 +80,7 @@ const toRows = (claims: readonly (readonly [string, string])[]): Row[] =>
   claims.map(([key, value]) => ({ id: ++rowId, key, value }));
 
 export function GeneratorView() {
+  const { t, tm } = useI18n();
   const [settings] = useSettings();
   const ids = {
     preset: useId(),
@@ -107,7 +111,7 @@ export function GeneratorView() {
   const [encoding, setEncoding] = useState<SecretEncoding>("utf8");
   const [publicKey, setPublicKey] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Message | null>(null);
   const [output, setOutput] = useState<SignedOutput | null>(null);
   const [preview, setPreview] = useState<{ header: JsonObject; payload: JsonObject } | null>(null);
 
@@ -138,7 +142,7 @@ export function GeneratorView() {
     setOutput(null);
     const keys = rows.map((r) => r.key.trim()).filter(Boolean);
     if (new Set(keys).size !== keys.length) {
-      setError("Custom claim names must be unique.");
+      setError(msg("Custom claim names must be unique."));
       return;
     }
     const payload: Record<string, unknown> = buildClaims(
@@ -177,9 +181,9 @@ export function GeneratorView() {
             ? { keyMode: "public", key: publicKey, secretEncoding: "utf8" }
             : null,
       });
-      toast.success("Test token generated");
+      toast.success(t("Test token generated"));
     } catch (e) {
-      setError(toSafeMessage(e, "Could not generate the token."));
+      setError(toSafeMessage(e, msg("Could not generate the token.")));
     } finally {
       setBusy(false);
     }
@@ -191,14 +195,14 @@ export function GeneratorView() {
       <div className="grid gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Claims</CardTitle>
+            <CardTitle>{t("Claims")}</CardTitle>
             <CardDescription>
-              Start from a template, then adjust. Empty fields are omitted.
+              {t("Start from a template, then adjust. Empty fields are omitted.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor={ids.preset}>Template</Label>
+              <Label htmlFor={ids.preset}>{t("Template")}</Label>
               <NativeSelect
                 id={ids.preset}
                 value={preset}
@@ -207,34 +211,34 @@ export function GeneratorView() {
               >
                 {Object.entries(PRESETS).map(([k, p]) => (
                   <option key={k} value={k}>
-                    {p.label}
+                    {t(p.label)}
                   </option>
                 ))}
               </NativeSelect>
             </div>
             <TextField
               id={ids.iss}
-              label="Issuer (iss)"
+              label={t("Issuer (iss)")}
               value={iss}
               onChange={setIss}
               testId="gen-iss"
             />
             <TextField
               id={ids.sub}
-              label="Subject (sub)"
+              label={t("Subject (sub)")}
               value={sub}
               onChange={setSub}
               testId="gen-sub"
             />
             <TextField
               id={ids.aud}
-              label="Audience (aud, comma-separated)"
+              label={t("Audience (aud, comma-separated)")}
               value={aud}
               onChange={setAud}
               testId="gen-aud"
             />
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor={ids.life}>Expiration</Label>
+              <Label htmlFor={ids.life}>{t("Expiration")}</Label>
               <NativeSelect
                 id={ids.life}
                 value={lifetime}
@@ -243,7 +247,7 @@ export function GeneratorView() {
               >
                 {LIFETIMES.map(([v, l]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {t(l)}
                   </option>
                 ))}
               </NativeSelect>
@@ -251,7 +255,7 @@ export function GeneratorView() {
             {lifetime === "custom" ? (
               <TextField
                 id={ids.custom}
-                label="Lifetime (minutes)"
+                label={t("Lifetime (minutes)")}
                 value={customMinutes}
                 onChange={setCustomMinutes}
                 type="number"
@@ -259,7 +263,7 @@ export function GeneratorView() {
             ) : null}
             <TextField
               id={ids.nbf}
-              label="Not before in (minutes, optional)"
+              label={t("Not before in (minutes, optional)")}
               value={nbfDelay}
               onChange={setNbfDelay}
               type="number"
@@ -267,26 +271,27 @@ export function GeneratorView() {
             <div className="flex flex-col justify-end gap-2 sm:col-span-2 sm:flex-row sm:gap-6">
               <Label className="cursor-pointer font-normal">
                 <Checkbox checked={includeIat} onCheckedChange={(c) => setIncludeIat(c === true)} />
-                Include iat
+                {t("Include iat")}
               </Label>
               <Label className="cursor-pointer font-normal">
                 <Checkbox checked={includeJti} onCheckedChange={(c) => setIncludeJti(c === true)} />
-                Random jti (UUID)
+                {t("Random jti (UUID)")}
               </Label>
             </div>
 
             <fieldset className="flex flex-col gap-2 sm:col-span-2" data-testid="custom-claims">
-              <legend className="mb-1 text-sm font-medium">Custom claims</legend>
+              <legend className="mb-1 text-sm font-medium">{t("Custom claims")}</legend>
               <p className="text-muted-foreground text-xs">
-                Values that are valid JSON (numbers, true/false, arrays, objects) keep their type;
-                anything else is a string.
+                {t(
+                  "Values that are valid JSON (numbers, true/false, arrays, objects) keep their type; anything else is a string.",
+                )}
               </p>
               {rows.map((row, index) => (
                 <div key={row.id} className="flex gap-2">
                   <Input
-                    aria-label={`Custom claim ${index + 1} name`}
+                    aria-label={t("Custom claim {index} name", { index: index + 1 })}
                     value={row.key}
-                    placeholder="name"
+                    placeholder={t("name")}
                     className="w-2/5 font-mono text-xs"
                     onChange={(e) =>
                       setRows((rs) =>
@@ -295,9 +300,9 @@ export function GeneratorView() {
                     }
                   />
                   <Input
-                    aria-label={`Custom claim ${index + 1} value`}
+                    aria-label={t("Custom claim {index} value", { index: index + 1 })}
                     value={row.value}
-                    placeholder="value"
+                    placeholder={t("value")}
                     className="font-mono text-xs"
                     onChange={(e) =>
                       setRows((rs) =>
@@ -308,7 +313,7 @@ export function GeneratorView() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`Remove custom claim ${index + 1}`}
+                    aria-label={t("Remove custom claim {index}", { index: index + 1 })}
                     onClick={() => setRows((rs) => rs.filter((r) => r.id !== row.id))}
                   >
                     <Trash2 />
@@ -323,7 +328,7 @@ export function GeneratorView() {
                   onClick={() => setRows((rs) => [...rs, { id: ++rowId, key: "", value: "" }])}
                 >
                   <Plus />
-                  Add claim
+                  {t("Add claim")}
                 </Button>
               </div>
             </fieldset>
@@ -332,14 +337,16 @@ export function GeneratorView() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Header & key</CardTitle>
-            <CardDescription>Only keys you provide or generate here are used.</CardDescription>
+            <CardTitle>{t("Header & key")}</CardTitle>
+            <CardDescription>
+              {t("Only keys you provide or generate here are used.")}
+            </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             <AlgorithmSelect value={alg} onChange={changeAlg} testId="gen-algorithm" />
             <div className="grid gap-3 sm:grid-cols-2">
-              <TextField id={ids.typ} label="Type (typ)" value={typ} onChange={setTyp} />
-              <TextField id={ids.kid} label="Key ID (kid)" value={kid} onChange={setKid} />
+              <TextField id={ids.typ} label={t("Type (typ)")} value={typ} onChange={setTyp} />
+              <TextField id={ids.kid} label={t("Key ID (kid)")} value={kid} onChange={setKid} />
             </div>
             <SigningKeyInput
               alg={alg}
@@ -352,7 +359,7 @@ export function GeneratorView() {
             />
             <Button onClick={generate} disabled={busy || !key} data-testid="generate-button">
               {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              {busy ? "Generating…" : "Generate test JWT"}
+              {busy ? t("Generating…") : t("Generate test JWT")}
             </Button>
           </CardContent>
         </Card>
@@ -361,8 +368,8 @@ export function GeneratorView() {
       {error ? (
         <Alert variant="destructive" role="alert" data-testid="generate-error">
           <CircleX />
-          <AlertTitle>Cannot generate token</AlertTitle>
-          <AlertDescription>{error}</AlertDescription>
+          <AlertTitle>{t("Cannot generate token")}</AlertTitle>
+          <AlertDescription>{tm(error)}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -373,20 +380,20 @@ export function GeneratorView() {
             <div className="grid gap-6 lg:grid-cols-2">
               <Card>
                 <CardHeader>
-                  <CardTitle>Header</CardTitle>
+                  <CardTitle>{t("Header")}</CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <JsonView value={preview.header} label="Generated header" />
+                  <JsonView value={preview.header} label={t("Generated header")} />
                 </CardContent>
               </Card>
               <Card>
                 <CardHeader>
-                  <CardTitle>Payload</CardTitle>
+                  <CardTitle>{t("Payload")}</CardTitle>
                 </CardHeader>
                 <CardContent>
                   <JsonView
                     value={preview.payload}
-                    label="Generated payload"
+                    label={t("Generated payload")}
                     testId="generated-payload"
                   />
                 </CardContent>

@@ -1,4 +1,5 @@
 /** Algorithm catalogue. JWT Studio only signs/verifies with these JWS algorithms. */
+import type { MessageId } from "@/lib/i18n/km";
 
 export const HMAC_ALGORITHMS = ["HS256", "HS384", "HS512"] as const;
 export const RSA_ALGORITHMS = ["RS256", "RS384", "RS512"] as const;
@@ -24,8 +25,8 @@ export interface AlgorithmInfo {
   family: AlgorithmFamily;
   symmetric: boolean;
   hash: string;
-  keyType: string;
-  description: string;
+  keyType: MessageId;
+  description: MessageId;
   /** Exact signature size in bytes when it is fixed by the algorithm. */
   signatureBytes: number | null;
   /** RFC 7518 minimum key size for HMAC secrets, in bytes. */
@@ -59,8 +60,8 @@ function info(
   alg: SupportedAlgorithm,
   family: AlgorithmFamily,
   hash: string,
-  keyType: string,
-  description: string,
+  keyType: MessageId,
+  description: MessageId,
   signatureBytes: number | null,
   minSecretBytes?: number,
 ): AlgorithmInfo {
@@ -93,7 +94,7 @@ export function algorithmFamily(alg: SupportedAlgorithm): AlgorithmFamily {
   return ALGORITHM_INFO[alg].family;
 }
 
-export const ALGORITHM_GROUPS: { label: string; algorithms: readonly SupportedAlgorithm[] }[] = [
+export const ALGORITHM_GROUPS: { label: MessageId; algorithms: readonly SupportedAlgorithm[] }[] = [
   { label: "HMAC (symmetric)", algorithms: HMAC_ALGORITHMS },
   { label: "RSA PKCS#1 v1.5", algorithms: RSA_ALGORITHMS },
   { label: "RSA-PSS", algorithms: RSA_PSS_ALGORITHMS },

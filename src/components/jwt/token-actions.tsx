@@ -3,14 +3,16 @@
 import { useRouter } from "next/navigation";
 import { FileSearch, History, ListChecks, ShieldCheck, Unlock } from "lucide-react";
 import { toast } from "sonner";
+import { useI18n } from "@/hooks/use-i18n";
 import { Button } from "@/components/ui/button";
 import { useHistory } from "@/hooks/use-local-data";
+import type { MessageId } from "@/lib/i18n/km";
 import type { HistorySource } from "@/lib/storage/history";
 import { useWorkspace } from "@/providers/workspace-provider";
 
 type Target = "decoder" | "inspector" | "verify" | "claims";
 
-const TARGETS: Record<Target, { label: string; href: string; icon: typeof Unlock }> = {
+const TARGETS: Record<Target, { label: MessageId; href: string; icon: typeof Unlock }> = {
   decoder: { label: "Decode", href: "/decoder", icon: Unlock },
   inspector: { label: "Inspect", href: "/inspector", icon: FileSearch },
   verify: { label: "Verify", href: "/verify", icon: ShieldCheck },
@@ -19,15 +21,16 @@ const TARGETS: Record<Target, { label: string; href: string; icon: typeof Unlock
 
 /** Navigate to another tool with the token kept in memory (never in the URL). */
 export function OpenInButtons({ token, targets }: { token: string; targets: Target[] }) {
+  const { t } = useI18n();
   const router = useRouter();
   const { setToken } = useWorkspace();
   return (
     <>
-      {targets.map((t) => {
-        const { label, href, icon: Icon } = TARGETS[t];
+      {targets.map((target) => {
+        const { label, href, icon: Icon } = TARGETS[target];
         return (
           <Button
-            key={t}
+            key={target}
             variant="outline"
             size="sm"
             onClick={() => {
@@ -36,7 +39,7 @@ export function OpenInButtons({ token, targets }: { token: string; targets: Targ
             }}
           >
             <Icon />
-            {label}
+            {t(label)}
           </Button>
         );
       })}
@@ -45,6 +48,7 @@ export function OpenInButtons({ token, targets }: { token: string; targets: Targ
 }
 
 export function SaveToHistoryButton({ token, source }: { token: string; source: HistorySource }) {
+  const { t } = useI18n();
   const history = useHistory();
   const router = useRouter();
   return (
@@ -54,19 +58,19 @@ export function SaveToHistoryButton({ token, source }: { token: string; source: 
       data-testid="save-to-history"
       onClick={() => {
         if (!history.enabled) {
-          toast.info("Token history is off", {
-            description: "History is disabled by default. Enable it on the History page first.",
-            action: { label: "Open History", onClick: () => router.push("/history") },
+          toast.info(t("Token history is off"), {
+            description: t("History is disabled by default. Enable it on the History page first."),
+            action: { label: t("Open History"), onClick: () => router.push("/history") },
           });
           return;
         }
         const result = history.add(token, source);
-        if (result?.ok) toast.success("Token saved to local history");
-        else toast.error("Only valid JWTs can be saved to history.");
+        if (result?.ok) toast.success(t("Token saved to local history"));
+        else toast.error(t("Only valid JWTs can be saved to history."));
       }}
     >
       <History />
-      Save to history
+      {t("Save to history")}
     </Button>
   );
 }

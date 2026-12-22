@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useI18n } from "@/hooks/use-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import {
   type SupportedAlgorithm,
 } from "@/lib/jwt/algorithms";
 import { parseList } from "@/lib/jwt/claims";
+import { msg } from "@/lib/i18n/message";
 import { toSafeMessage } from "@/lib/jwt/errors";
 import { decodeJwt } from "@/lib/jwt/parse";
 import { SAMPLE_SECRET } from "@/lib/jwt/samples";
@@ -49,6 +51,7 @@ function familyFor(mode: KeyMode): readonly SupportedAlgorithm[] {
 }
 
 export function VerifyView() {
+  const { t, tm } = useI18n();
   const { token, setToken, verificationHandoff, clearVerificationHandoff } = useWorkspace();
   const [settings] = useSettings();
 
@@ -111,7 +114,7 @@ export function VerifyView() {
       });
       setReport(result);
     } catch (error) {
-      toast.error(toSafeMessage(error, "Verification failed unexpectedly."));
+      toast.error(tm(toSafeMessage(error, msg("Verification failed unexpectedly."))));
     } finally {
       setBusy(false);
     }
@@ -124,9 +127,9 @@ export function VerifyView() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Token</CardTitle>
+            <CardTitle>{t("Token")}</CardTitle>
             <CardDescription>
-              Detected algorithm:{" "}
+              {t("Detected algorithm:")}{" "}
               <Badge variant="outline" className="font-mono" data-testid="detected-alg">
                 {detectedAlg ?? "—"}
               </Badge>
@@ -145,12 +148,12 @@ export function VerifyView() {
                 changeMode("secret");
                 setSecret(SAMPLE_SECRET);
                 setEncoding("utf8");
-                toast.info("Loaded the public sample test secret for this sample token.");
+                toast.info(t("Loaded the public sample test secret for this sample token."));
               }}
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={ids.iss}>Expected issuer (optional)</Label>
+                <Label htmlFor={ids.iss}>{t("Expected issuer (optional)")}</Label>
                 <Input
                   id={ids.iss}
                   value={issuer}
@@ -159,7 +162,7 @@ export function VerifyView() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor={ids.aud}>Expected audience (optional)</Label>
+                <Label htmlFor={ids.aud}>{t("Expected audience (optional)")}</Label>
                 <Input
                   id={ids.aud}
                   value={audience}
@@ -173,9 +176,9 @@ export function VerifyView() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Key</CardTitle>
+            <CardTitle>{t("Key")}</CardTitle>
             <CardDescription>
-              The key type decides which algorithm family can be accepted.
+              {t("The key type decides which algorithm family can be accepted.")}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
@@ -183,11 +186,11 @@ export function VerifyView() {
               <TabsList className="w-full">
                 <TabsTrigger value="secret" data-testid="mode-secret">
                   <Lock />
-                  HMAC secret
+                  {t("HMAC secret")}
                 </TabsTrigger>
                 <TabsTrigger value="public" data-testid="mode-public">
                   <KeyRound />
-                  Public key
+                  {t("Public key")}
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -203,7 +206,7 @@ export function VerifyView() {
                 value={publicKey}
                 onChange={setPublicKey}
                 testId="public-key-input"
-                label="Public key (SPKI PEM, X.509 certificate, public JWK or JWKS)"
+                label={t("Public key (SPKI PEM, X.509 certificate, public JWK or JWKS)")}
                 placeholder={"-----BEGIN PUBLIC KEY-----\n…\n-----END PUBLIC KEY-----"}
               />
             )}
@@ -218,7 +221,7 @@ export function VerifyView() {
               data-testid="verify-button"
             >
               {busy ? <Loader2 className="animate-spin" /> : <ShieldCheck />}
-              {busy ? "Verifying…" : "Verify signature"}
+              {busy ? t("Verifying…") : t("Verify signature")}
             </Button>
           </CardContent>
         </Card>
@@ -232,22 +235,23 @@ export function VerifyView() {
 }
 
 function VerifyReportView({ report }: { report: VerifyJwtReport }) {
+  const { t, tm } = useI18n();
   const sig = report.signature;
   const verdict = report.valid
     ? {
-        title: "Signature verified and claims valid",
+        title: t("Signature verified and claims valid"),
         variant: "success" as const,
         icon: ShieldCheck,
       }
     : sig.status === "valid"
       ? {
-          title: "Signature verified, but claim validation failed",
+          title: t("Signature verified, but claim validation failed"),
           variant: "warning" as const,
           icon: TriangleAlert,
         }
       : sig.status === "invalid"
-        ? { title: "Invalid signature", variant: "destructive" as const, icon: ShieldX }
-        : { title: "Not verified", variant: "destructive" as const, icon: ShieldX };
+        ? { title: t("Invalid signature"), variant: "destructive" as const, icon: ShieldX }
+        : { title: t("Not verified"), variant: "destructive" as const, icon: ShieldX };
   const Icon = verdict.icon;
 
   return (
@@ -261,18 +265,18 @@ function VerifyReportView({ report }: { report: VerifyJwtReport }) {
         <Icon />
         <AlertTitle data-testid="verify-verdict">{verdict.title}</AlertTitle>
         <AlertDescription>
-          <p>{sig.message}</p>
+          <p>{tm(sig.message)}</p>
         </AlertDescription>
       </Alert>
 
       {report.warnings.length > 0 ? (
         <Alert variant="warning">
           <TriangleAlert />
-          <AlertTitle>Warnings</AlertTitle>
+          <AlertTitle>{t("Warnings")}</AlertTitle>
           <AlertDescription>
             <ul className="list-disc pl-4">
               {report.warnings.map((w) => (
-                <li key={w}>{w}</li>
+                <li key={w.id}>{tm(w)}</li>
               ))}
             </ul>
           </AlertDescription>
@@ -280,19 +284,23 @@ function VerifyReportView({ report }: { report: VerifyJwtReport }) {
       ) : null}
 
       <section className="flex flex-col gap-3">
-        <StepHeading step={1} title="Structure" />
-        <ResultLine ok={report.structure.ok} text={report.structure.message} />
+        <StepHeading step={1} title={t("Structure")} />
+        <ResultLine ok={report.structure.ok} text={tm(report.structure.message)} />
       </section>
 
       <section className="flex flex-col gap-3">
         <StepHeading
           step={2}
-          title="Cryptographic signature"
-          description={report.algorithm ? `Algorithm from header: ${report.algorithm}` : undefined}
+          title={t("Cryptographic signature")}
+          description={
+            report.algorithm
+              ? t("Algorithm from header: {alg}", { alg: report.algorithm })
+              : undefined
+          }
         />
         <ResultLine
           ok={sig.status === "valid"}
-          text={`${sig.message}${sig.code && sig.status !== "valid" ? ` (${sig.code})` : ""}`}
+          text={`${tm(sig.message)}${sig.code && sig.status !== "valid" ? ` (${sig.code})` : ""}`}
           skipped={sig.status === "skipped"}
         />
       </section>
@@ -300,8 +308,8 @@ function VerifyReportView({ report }: { report: VerifyJwtReport }) {
       <section className="flex flex-col gap-3">
         <StepHeading
           step={3}
-          title="Claims"
-          description="Only evaluated after the signature is verified."
+          title={t("Claims")}
+          description={t("Only evaluated after the signature is verified.")}
         />
         {report.claims ? (
           <ClaimsTable results={report.claims.results} />
@@ -309,7 +317,7 @@ function VerifyReportView({ report }: { report: VerifyJwtReport }) {
           <ResultLine
             ok={false}
             skipped
-            text="Skipped – claims from an unverified token cannot be trusted."
+            text={t("Skipped – claims from an unverified token cannot be trusted.")}
           />
         )}
       </section>
@@ -320,17 +328,18 @@ function VerifyReportView({ report }: { report: VerifyJwtReport }) {
 }
 
 function ResultLine({ ok, text, skipped }: { ok: boolean; text: string; skipped?: boolean }) {
+  const { t } = useI18n();
   return (
     <p className="flex items-start gap-2 rounded-md border px-3 py-2.5 text-sm">
       {skipped ? (
         <span
           className="border-muted-foreground mt-0.5 size-4 shrink-0 rounded-full border-2 border-dashed"
-          aria-label="Skipped"
+          aria-label={t("Skipped")}
         />
       ) : ok ? (
-        <CircleCheck className="text-success mt-0.5 size-4 shrink-0" aria-label="Passed" />
+        <CircleCheck className="text-success mt-0.5 size-4 shrink-0" aria-label={t("Passed")} />
       ) : (
-        <CircleX className="text-destructive mt-0.5 size-4 shrink-0" aria-label="Failed" />
+        <CircleX className="text-destructive mt-0.5 size-4 shrink-0" aria-label={t("Failed")} />
       )}
       <span>{text}</span>
     </p>

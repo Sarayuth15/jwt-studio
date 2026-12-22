@@ -19,16 +19,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input, Label } from "@/components/ui/form-controls";
 import { AllowedAlgorithms } from "@/components/jwt/algorithm-select";
+import { setLocale, useI18n } from "@/hooks/use-i18n";
 import { useHistory, useSettings } from "@/hooks/use-local-data";
 import { SUPPORTED_ALGORITHMS } from "@/lib/jwt/algorithms";
 import { DEFAULT_SETTINGS } from "@/lib/jwt/schemas";
 import { clearAllLocalData, SETTINGS_EVENT } from "@/lib/storage/settings";
+import { LOCALE_EVENT, LOCALE_NAMES, LOCALES } from "@/lib/i18n/locale";
 import { HISTORY_EVENT } from "@/lib/storage/history";
 import { cn } from "@/lib/utils";
 
 const emptySubscribe = () => () => {};
 
 export function SettingsView() {
+  const { locale, t } = useI18n();
   const [settings, update] = useSettings();
   const history = useHistory();
   const { theme, setTheme } = useTheme();
@@ -43,11 +46,11 @@ export function SettingsView() {
     <div className="grid gap-6 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Appearance</CardTitle>
-          <CardDescription>Choose light, dark or follow your system.</CardDescription>
+          <CardTitle>{t("Appearance")}</CardTitle>
+          <CardDescription>{t("Choose light, dark or follow your system.")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-2">
+          <div role="radiogroup" aria-label={t("Theme")} className="grid grid-cols-3 gap-2">
             {(
               [
                 ["light", "Light", Sun],
@@ -69,7 +72,7 @@ export function SettingsView() {
                   )}
                 >
                   <Icon className="size-5" aria-hidden />
-                  {label}
+                  {t(label)}
                 </button>
               );
             })}
@@ -79,14 +82,49 @@ export function SettingsView() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Validation</CardTitle>
+          <CardTitle>{t("Language")}</CardTitle>
           <CardDescription>
-            Used by the Inspector, Claims Validator and Verify pages.
+            {t(
+              "Choose the interface language. Tokens and technical identifiers are never translated.",
+            )}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div role="radiogroup" aria-label={t("Language")} className="grid grid-cols-2 gap-2">
+            {LOCALES.map((value) => {
+              const active = locale === value;
+              return (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  lang={value}
+                  aria-checked={active}
+                  data-testid={`locale-${value}`}
+                  onClick={() => setLocale(value)}
+                  className={cn(
+                    "hover:bg-accent focus-visible:ring-ring/50 rounded-lg border p-3 text-sm transition-colors focus-visible:ring-[3px]",
+                    active && "border-primary bg-accent",
+                  )}
+                >
+                  {LOCALE_NAMES[value]}
+                </button>
+              );
+            })}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>{t("Validation")}</CardTitle>
+          <CardDescription>
+            {t("Used by the Inspector, Claims Validator and Verify pages.")}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={ids.tol}>Clock tolerance (seconds)</Label>
+            <Label htmlFor={ids.tol}>{t("Clock tolerance (seconds)")}</Label>
             <Input
               id={ids.tol}
               type="number"
@@ -103,11 +141,11 @@ export function SettingsView() {
               }
             />
             <p className="text-muted-foreground text-xs">
-              Allowed clock skew for exp / nbf / iat. Keep it small (0–60s).
+              {t("Allowed clock skew for exp / nbf / iat. Keep it small (0–60s).")}
             </p>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={ids.life}>Default custom lifetime in Generator (minutes)</Label>
+            <Label htmlFor={ids.life}>{t("Default custom lifetime in Generator (minutes)")}</Label>
             <Input
               id={ids.life}
               type="number"
@@ -128,10 +166,11 @@ export function SettingsView() {
 
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle>Default allowed algorithms for verification</CardTitle>
+          <CardTitle>{t("Default allowed algorithms for verification")}</CardTitle>
           <CardDescription>
-            Leave everything unchecked to allow the whole family that matches the key type (HMAC for
-            secrets, asymmetric for public keys). You can still adjust per verification.
+            {t(
+              "Leave everything unchecked to allow the whole family that matches the key type (HMAC for secrets, asymmetric for public keys). You can still adjust per verification.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -145,11 +184,16 @@ export function SettingsView() {
 
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle>Local data</CardTitle>
+          <CardTitle>{t("Local data")}</CardTitle>
           <CardDescription>
-            JWT Studio stores only preferences
-            {history.enabled ? ` and ${history.entries.length} history token(s)` : ""} in
-            localStorage. Secrets and keys are never stored.
+            {history.enabled
+              ? t(
+                  "JWT Studio stores only preferences and {count} history token(s) in localStorage. Secrets and keys are never stored.",
+                  { count: history.entries.length },
+                )
+              : t(
+                  "JWT Studio stores only preferences in localStorage. Secrets and keys are never stored.",
+                )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
@@ -157,39 +201,44 @@ export function SettingsView() {
             variant="outline"
             onClick={() => {
               update(DEFAULT_SETTINGS);
-              toast.success("Settings reset to defaults");
+              toast.success(t("Settings reset to defaults"));
             }}
           >
             <RotateCcw />
-            Reset settings
+            {t("Reset settings")}
           </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive">
                 <Trash2 />
-                Clear all local data
+                {t("Clear all local data")}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Clear all JWT Studio data in this browser?</AlertDialogTitle>
+                <AlertDialogTitle>
+                  {t("Clear all JWT Studio data in this browser?")}
+                </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Deletes settings, theme choice, history consent and all saved history tokens.
+                  {t(
+                    "Deletes settings, theme and language choice, history consent and all saved history tokens.",
+                  )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
                   onClick={() => {
                     clearAllLocalData(window.localStorage);
                     window.dispatchEvent(new Event(SETTINGS_EVENT));
                     window.dispatchEvent(new Event(HISTORY_EVENT));
+                    window.dispatchEvent(new Event(LOCALE_EVENT));
                     setTheme("system");
-                    toast.success("All local data cleared");
+                    toast.success(t("All local data cleared"));
                   }}
                 >
-                  Clear everything
+                  {t("Clear everything")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

@@ -8,7 +8,8 @@ import {
 import { inspectToken } from "@/lib/jwt/inspect";
 import { decodeJwt } from "@/lib/jwt/parse";
 import { getSample, SAMPLE_AUDIENCE, SAMPLE_ISSUER } from "@/lib/jwt/samples";
-import { formatDuration, formatRelative, formatUtc, isNumericDate } from "@/lib/jwt/time";
+import { formatRelative } from "@/lib/i18n/translate";
+import { formatDuration, formatUtc, isNumericDate } from "@/lib/jwt/time";
 
 const NOW = Date.UTC(2026, 0, 1, 0, 0, 0); // 2026-01-01T00:00:00Z
 const nowSec = NOW / 1000;

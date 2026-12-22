@@ -3,6 +3,7 @@
  * payloads do NOT make two tokens equivalent: only a verified signature tells
  * you who created a token.
  */
+import { msg, type Message } from "@/lib/i18n/message";
 import type { DecodedJwt, DiffEntry, JsonObject, JsonValue } from "@/types/jwt";
 import { decodeJwt } from "./parse";
 import { isNumericDate } from "./time";
@@ -37,7 +38,7 @@ export interface JwtComparison {
     identical: boolean;
     aBytes: number;
     bBytes: number;
-    note: string;
+    note: Message;
   };
   summary: { added: number; removed: number; changed: number; unchanged: number };
   identicalTokens: boolean;
@@ -58,19 +59,23 @@ export function compareDecoded(a: DecodedJwt, b: DecodedJwt): JwtComparison {
   const identicalSignature = a.segments.signature === b.segments.signature;
   const contentIdentical = all.every((d) => d.status === "unchanged");
 
-  let note: string;
+  let note: Message;
   if (identicalSignature && contentIdentical) {
-    note =
-      "Signature segments are byte-identical. This still says nothing about validity – verify the signature with the issuer's key.";
+    note = msg(
+      "Signature segments are byte-identical. This still says nothing about validity – verify the signature with the issuer's key.",
+    );
   } else if (identicalSignature) {
-    note =
-      "Same signature bytes but different content: at most one of these tokens can carry a valid signature for this signature value. Verify both.";
+    note = msg(
+      "Same signature bytes but different content: at most one of these tokens can carry a valid signature for this signature value. Verify both.",
+    );
   } else if (contentIdentical) {
-    note =
-      "Same header and payload but different signatures. This happens with different keys, or with randomized algorithms (ECDSA, RSA-PSS). Matching content does NOT mean the signatures are equivalent.";
+    note = msg(
+      "Same header and payload but different signatures. This happens with different keys, or with randomized algorithms (ECDSA, RSA-PSS). Matching content does NOT mean the signatures are equivalent.",
+    );
   } else {
-    note =
-      "Different signatures. Comparing decoded content never proves either token is authentic – verify each one.";
+    note = msg(
+      "Different signatures. Comparing decoded content never proves either token is authentic – verify each one.",
+    );
   }
 
   return {
@@ -97,7 +102,7 @@ export function compareDecoded(a: DecodedJwt, b: DecodedJwt): JwtComparison {
 
 export type CompareResult =
   | { ok: true; comparison: JwtComparison; a: DecodedJwt; b: DecodedJwt }
-  | { ok: false; errors: { a?: string; b?: string } };
+  | { ok: false; errors: { a?: Message; b?: Message } };
 
 export function compareTokens(tokenA: string, tokenB: string): CompareResult {
   const a = decodeJwt(tokenA);

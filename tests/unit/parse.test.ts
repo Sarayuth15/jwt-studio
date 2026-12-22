@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatMessage } from "@/lib/i18n/translate";
 import { encodeBase64UrlUtf8 } from "@/lib/jwt/base64url";
 import {
   decodeJwt,
@@ -30,7 +31,7 @@ describe("decodeJwt", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.token.raw).toBe(token);
-    expect(result.token.warnings[0]).toMatch(/Bearer/);
+    expect(formatMessage("en", result.token.warnings[0]!)).toMatch(/Bearer/);
     expect(normalizeTokenInput("bearer   abc").token).toBe("abc");
   });
 
@@ -61,8 +62,14 @@ describe("decodeJwt", () => {
     const result = decodeJwt(secretLooking);
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error.message).not.toContain("hunter2");
-    expect(result.error.message).not.toContain(secretLooking.slice(0, 10));
+    for (const text of [
+      formatMessage("en", result.error.message),
+      formatMessage("km", result.error.message),
+      JSON.stringify(result.error),
+    ]) {
+      expect(text).not.toContain("hunter2");
+      expect(text).not.toContain(secretLooking.slice(0, 10));
+    }
   });
 
   it("rejects oversized input", () => {

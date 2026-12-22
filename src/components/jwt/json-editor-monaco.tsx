@@ -3,6 +3,7 @@
 import Editor, { loader } from "@monaco-editor/react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/hooks/use-i18n";
 import { Textarea } from "@/components/ui/form-controls";
 import type { JsonEditorProps } from "./json-editor";
 
@@ -17,6 +18,7 @@ export default function MonacoJsonEditor({
   height = 220,
   testId,
 }: JsonEditorProps) {
+  const { t } = useI18n();
   const { resolvedTheme } = useTheme();
   const [failed, setFailed] = useState(false);
 
@@ -52,7 +54,7 @@ export default function MonacoJsonEditor({
         value={value}
         theme={resolvedTheme === "dark" ? "vs-dark" : "light"}
         onChange={(next) => onChange(next ?? "")}
-        loading={<div className="text-muted-foreground p-3 text-sm">Loading editor…</div>}
+        loading={<div className="text-muted-foreground p-3 text-sm">{t("Loading editor…")}</div>}
         options={{
           ariaLabel: label,
           minimap: { enabled: false },

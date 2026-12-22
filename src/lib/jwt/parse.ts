@@ -4,6 +4,7 @@
  * IMPORTANT: decoding only reads the Base64URL-encoded JSON. It does NOT verify
  * the signature and therefore proves nothing about who created the token.
  */
+import { msg, type Message } from "@/lib/i18n/message";
 import type {
   DecodedJwt,
   JsonObject,
@@ -18,13 +19,15 @@ import { Base64UrlError, base64UrlToBytes, decodeBase64UrlUtf8 } from "./base64u
 /** Hard upper bound to keep the UI responsive on pathological input. */
 export const MAX_TOKEN_LENGTH = 100_000;
 
-const SECTION_LABEL: Record<JwtSection, string> = {
+const SECTION_LABEL = {
   header: "Header",
   payload: "Payload",
   signature: "Signature",
-};
+} as const satisfies Record<JwtSection, string>;
 
-function fail(code: ParseErrorCode, message: string, section?: JwtSection): ParseResult {
+const NOT_BASE64URL = msg("Is not valid Base64URL.");
+
+function fail(code: ParseErrorCode, message: Message, section?: JwtSection): ParseResult {
   return { ok: false, error: { code, message, section } };
 }
 
@@ -41,14 +44,18 @@ export function normalizeTokenInput(input: string): { token: string; strippedBea
 }
 
 function decodeJsonSection(segment: string, section: "header" | "payload"): JsonObject {
-  const label = SECTION_LABEL[section];
+  const label = msg(SECTION_LABEL[section]);
   let text: string;
   try {
     text = decodeBase64UrlUtf8(segment);
   } catch (error) {
     const code = error instanceof Base64UrlError ? error.code : "INVALID_BASE64URL";
-    const reason = error instanceof Error ? error.message : "Is not valid Base64URL.";
-    throw new SectionError(code, `${label} segment: ${reason}`, section);
+    const reason = error instanceof Base64UrlError ? error.detail : NOT_BASE64URL;
+    throw new SectionError(
+      code,
+      msg("{section} segment: {reason}", { section: label, reason }),
+      section,
+    );
   }
   let value: unknown;
   try {
@@ -56,14 +63,19 @@ function decodeJsonSection(segment: string, section: "header" | "payload"): Json
   } catch {
     throw new SectionError(
       "INVALID_JSON",
-      `${label} segment does not contain valid JSON.`,
+      msg("{section} segment does not contain valid JSON.", { section: label }),
       section,
     );
   }
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
     throw new SectionError(
       "NOT_A_JSON_OBJECT",
-      `${label} must be a JSON object, not ${Array.isArray(value) ? "an array" : typeof value === "object" ? "null" : `a ${typeof value}`}.`,
+      msg("{section} must be a JSON object, not {type}.", {
+        section: label,
+        type: {
+          id: Array.isArray(value) ? "an array" : value === null ? "null" : `a ${typeof value}`,
+        },
+      }),
       section,
     );
   }
@@ -73,10 +85,10 @@ function decodeJsonSection(segment: string, section: "header" | "payload"): Json
 class SectionError extends Error {
   constructor(
     public readonly code: ParseErrorCode,
-    message: string,
+    public readonly detail: Message,
     public readonly section: JwtSection,
   ) {
-    super(message);
+    super(detail.id);
   }
 }
 
@@ -86,20 +98,22 @@ class SectionError extends Error {
  * that never echoes the token contents.
  */
 export function decodeJwt(input: string): ParseResult {
-  if (typeof input !== "string") return fail("EMPTY", "Enter a JWT to decode.");
+  if (typeof input !== "string") return fail("EMPTY", msg("Enter a JWT to decode."));
   if (input.length > MAX_TOKEN_LENGTH) {
     return fail(
       "TOO_LARGE",
-      `Input is larger than ${MAX_TOKEN_LENGTH.toLocaleString("en-US")} characters.`,
+      msg("Input is larger than {max} characters.", {
+        max: MAX_TOKEN_LENGTH.toLocaleString("en-US"),
+      }),
     );
   }
 
   const { token, strippedBearer } = normalizeTokenInput(input);
-  if (!token) return fail("EMPTY", "Enter a JWT to decode.");
+  if (!token) return fail("EMPTY", msg("Enter a JWT to decode."));
   if (/\s/.test(token)) {
     return fail(
       "CONTAINS_WHITESPACE",
-      "The token contains spaces or line breaks. A compact JWT is a single line.",
+      msg("The token contains spaces or line breaks. A compact JWT is a single line."),
     );
   }
 
@@ -107,19 +121,25 @@ export function decodeJwt(input: string): ParseResult {
   if (parts.length === 5) {
     return fail(
       "JWE_NOT_SUPPORTED",
-      "This looks like an encrypted JWT (JWE, 5 segments). JWT Studio decodes signed JWTs (JWS) only; a JWE payload cannot be read without the decryption key.",
+      msg(
+        "This looks like an encrypted JWT (JWE, 5 segments). JWT Studio decodes signed JWTs (JWS) only; a JWE payload cannot be read without the decryption key.",
+      ),
     );
   }
   if (parts.length !== 3) {
     return fail(
       "WRONG_SEGMENT_COUNT",
-      `A JWT must have 3 segments separated by dots (header.payload.signature); found ${parts.length}.`,
+      msg(
+        "A JWT must have 3 segments separated by dots (header.payload.signature); found {count}.",
+        { count: parts.length },
+      ),
     );
   }
 
   const [headerSegment, payloadSegment, signatureSegment] = parts as [string, string, string];
-  if (!headerSegment) return fail("EMPTY_SEGMENT", "The header segment is empty.", "header");
-  if (!payloadSegment) return fail("EMPTY_SEGMENT", "The payload segment is empty.", "payload");
+  if (!headerSegment) return fail("EMPTY_SEGMENT", msg("The header segment is empty."), "header");
+  if (!payloadSegment)
+    return fail("EMPTY_SEGMENT", msg("The payload segment is empty."), "payload");
 
   let header: JsonObject;
   let payload: JsonObject;
@@ -127,8 +147,8 @@ export function decodeJwt(input: string): ParseResult {
     header = decodeJsonSection(headerSegment, "header");
     payload = decodeJsonSection(payloadSegment, "payload");
   } catch (error) {
-    if (error instanceof SectionError) return fail(error.code, error.message, error.section);
-    return fail("INVALID_JSON", "The token could not be decoded.");
+    if (error instanceof SectionError) return fail(error.code, error.detail, error.section);
+    return fail("INVALID_JSON", msg("The token could not be decoded."));
   }
 
   let signatureBytes = 0;
@@ -136,13 +156,17 @@ export function decodeJwt(input: string): ParseResult {
     try {
       signatureBytes = base64UrlToBytes(signatureSegment).length;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : "Is not valid Base64URL.";
-      return fail("INVALID_BASE64URL", `Signature segment: ${reason}`, "signature");
+      const reason = error instanceof Base64UrlError ? error.detail : NOT_BASE64URL;
+      return fail(
+        "INVALID_BASE64URL",
+        msg("{section} segment: {reason}", { section: msg(SECTION_LABEL.signature), reason }),
+        "signature",
+      );
     }
   }
 
-  const warnings: string[] = [];
-  if (strippedBearer) warnings.push("Removed the 'Bearer ' prefix before decoding.");
+  const warnings: Message[] = [];
+  if (strippedBearer) warnings.push(msg("Removed the 'Bearer ' prefix before decoding."));
 
   return {
     ok: true,
@@ -164,15 +188,15 @@ export function getStructureChecks(token: DecodedJwt): StructureCheck[] {
   const checks: StructureCheck[] = [
     {
       id: "segments",
-      label: "Three Base64URL segments",
+      label: msg("Three Base64URL segments"),
       status: "pass",
-      detail: "header.payload.signature decoded successfully.",
+      detail: msg("header.payload.signature decoded successfully."),
     },
     {
       id: "json",
-      label: "Header and payload are JSON objects",
+      label: msg("Header and payload are JSON objects"),
       status: "pass",
-      detail: "Both sections parsed as JSON objects.",
+      detail: msg("Both sections parsed as JSON objects."),
     },
   ];
 
@@ -180,30 +204,35 @@ export function getStructureChecks(token: DecodedJwt): StructureCheck[] {
   if (typeof alg !== "string" || alg.length === 0) {
     checks.push({
       id: "alg",
-      label: "Algorithm (alg) header",
+      label: msg("Algorithm (alg) header"),
       status: "fail",
-      detail: "The required 'alg' header parameter is missing or not a string.",
+      detail: msg("The required 'alg' header parameter is missing or not a string."),
     });
   } else if (isNoneAlgorithm(alg)) {
     checks.push({
       id: "alg",
-      label: "Algorithm (alg) header",
+      label: msg("Algorithm (alg) header"),
       status: "fail",
-      detail: "alg is 'none' (unsecured JWT). Such tokens must never be accepted.",
+      detail: msg("alg is 'none' (unsecured JWT). Such tokens must never be accepted."),
     });
   } else if (!isSupportedAlgorithm(alg)) {
     checks.push({
       id: "alg",
-      label: "Algorithm (alg) header",
+      label: msg("Algorithm (alg) header"),
       status: "warn",
-      detail: `alg '${truncate(alg, 24)}' is not supported by JWT Studio for signing or verification.`,
+      detail: msg("alg '{alg}' is not supported by JWT Studio for signing or verification.", {
+        alg: truncate(alg, 24),
+      }),
     });
   } else {
     checks.push({
       id: "alg",
-      label: "Algorithm (alg) header",
+      label: msg("Algorithm (alg) header"),
       status: "pass",
-      detail: `${alg} – ${ALGORITHM_INFO[alg].description}.`,
+      detail: msg("{alg} – {description}.", {
+        alg,
+        description: msg(ALGORITHM_INFO[alg].description),
+      }),
     });
   }
 
@@ -212,58 +241,62 @@ export function getStructureChecks(token: DecodedJwt): StructureCheck[] {
     typ === undefined
       ? {
           id: "typ",
-          label: "Type (typ) header",
+          label: msg("Type (typ) header"),
           status: "info",
-          detail: "No 'typ' header. It is optional, but 'JWT' is commonly used.",
+          detail: msg("No 'typ' header. It is optional, but 'JWT' is commonly used."),
         }
       : typeof typ === "string"
         ? {
             id: "typ",
-            label: "Type (typ) header",
+            label: msg("Type (typ) header"),
             status: "pass",
-            detail: `typ is '${truncate(typ, 32)}'.`,
+            detail: msg("typ is '{typ}'.", { typ: truncate(typ, 32) }),
           }
         : {
             id: "typ",
-            label: "Type (typ) header",
+            label: msg("Type (typ) header"),
             status: "warn",
-            detail: "'typ' should be a string.",
+            detail: msg("'typ' should be a string."),
           },
   );
 
   if (!token.segments.signature) {
     checks.push({
       id: "signature",
-      label: "Signature present",
+      label: msg("Signature present"),
       status: "fail",
-      detail: "The signature segment is empty, so the token is unsigned.",
+      detail: msg("The signature segment is empty, so the token is unsigned."),
     });
   } else if (isSupportedAlgorithm(alg) && ALGORITHM_INFO[alg].signatureBytes !== null) {
     const expected = ALGORITHM_INFO[alg].signatureBytes;
     checks.push({
       id: "signature",
-      label: "Signature length",
+      label: msg("Signature length"),
       status: expected === token.signatureBytes ? "pass" : "warn",
       detail:
         expected === token.signatureBytes
-          ? `${token.signatureBytes} bytes, as expected for ${alg}.`
-          : `${token.signatureBytes} bytes, but ${alg} signatures are ${expected} bytes.`,
+          ? msg("{bytes} bytes, as expected for {alg}.", { bytes: token.signatureBytes, alg })
+          : msg("{bytes} bytes, but {alg} signatures are {expected} bytes.", {
+              bytes: token.signatureBytes,
+              alg,
+              expected,
+            }),
     });
   } else {
     checks.push({
       id: "signature",
-      label: "Signature present",
+      label: msg("Signature present"),
       status: "pass",
-      detail: `${token.signatureBytes} bytes (not verified).`,
+      detail: msg("{bytes} bytes (not verified).", { bytes: token.signatureBytes }),
     });
   }
 
   if (token.header.crit !== undefined) {
     checks.push({
       id: "crit",
-      label: "Critical (crit) header",
+      label: msg("Critical (crit) header"),
       status: "warn",
-      detail: "The token declares critical header extensions that verifiers must understand.",
+      detail: msg("The token declares critical header extensions that verifiers must understand."),
     });
   }
 
@@ -271,19 +304,22 @@ export function getStructureChecks(token: DecodedJwt): StructureCheck[] {
     if (token.header[param] !== undefined) {
       checks.push({
         id: param,
-        label: `Remote key URL (${param})`,
+        label: msg("Remote key URL ({param})", { param }),
         status: "warn",
-        detail: `The header points to a remote key URL. JWT Studio never fetches it; verifiers must not trust key URLs taken from the token itself.`,
+        detail: msg(
+          "The header points to a remote key URL. JWT Studio never fetches it; verifiers must not trust key URLs taken from the token itself.",
+        ),
       });
     }
   }
   if (token.header.jwk !== undefined) {
     checks.push({
       id: "jwk",
-      label: "Embedded key (jwk)",
+      label: msg("Embedded key (jwk)"),
       status: "warn",
-      detail:
+      detail: msg(
         "The header embeds its own key. Never verify a token with a key supplied by the token.",
+      ),
     });
   }
 

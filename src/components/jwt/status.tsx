@@ -1,52 +1,59 @@
+"use client";
+
 import {
   CircleAlert,
   CircleCheck,
   CircleDashed,
-  CircleHelp,
   CircleMinus,
   CircleX,
   Info,
   type LucideIcon,
 } from "lucide-react";
+import { useI18n } from "@/hooks/use-i18n";
 import { Badge } from "@/components/ui/badge";
+import type { MessageId } from "@/lib/i18n/km";
 import { cn } from "@/lib/utils";
 import type { CheckStatus, ClaimStatus, StructureCheck } from "@/types/jwt";
 
 type Variant = "success" | "warning" | "destructive" | "info" | "secondary" | "outline";
 
-const CLAIM_STATUS: Record<ClaimStatus, { label: string; variant: Variant; icon: LucideIcon }> = {
-  valid: { label: "Valid", variant: "success", icon: CircleCheck },
-  invalid: { label: "Invalid", variant: "destructive", icon: CircleX },
-  missing: { label: "Missing", variant: "secondary", icon: CircleMinus },
-  "not-checked": { label: "Not checked", variant: "info", icon: CircleDashed },
-  warning: { label: "Warning", variant: "warning", icon: CircleAlert },
-};
+const CLAIM_STATUS: Record<ClaimStatus, { label: MessageId; variant: Variant; icon: LucideIcon }> =
+  {
+    valid: { label: "Valid", variant: "success", icon: CircleCheck },
+    invalid: { label: "Invalid", variant: "destructive", icon: CircleX },
+    missing: { label: "Missing", variant: "secondary", icon: CircleMinus },
+    "not-checked": { label: "Not checked", variant: "info", icon: CircleDashed },
+    warning: { label: "Warning", variant: "warning", icon: CircleAlert },
+  };
 
-const CHECK_STATUS: Record<CheckStatus, { label: string; variant: Variant; icon: LucideIcon }> = {
-  pass: { label: "Pass", variant: "success", icon: CircleCheck },
-  warn: { label: "Warning", variant: "warning", icon: CircleAlert },
-  fail: { label: "Fail", variant: "destructive", icon: CircleX },
-  info: { label: "Info", variant: "info", icon: Info },
-};
+const CHECK_STATUS: Record<CheckStatus, { label: MessageId; variant: Variant; icon: LucideIcon }> =
+  {
+    pass: { label: "Pass", variant: "success", icon: CircleCheck },
+    warn: { label: "Warning", variant: "warning", icon: CircleAlert },
+    fail: { label: "Fail", variant: "destructive", icon: CircleX },
+    info: { label: "Info", variant: "info", icon: Info },
+  };
 
 export function ClaimStatusBadge({ status }: { status: ClaimStatus }) {
-  const s = CLAIM_STATUS[status] ?? { label: status, variant: "outline", icon: CircleHelp };
+  const { t } = useI18n();
+  const s = CLAIM_STATUS[status];
   const Icon = s.icon;
   return (
     <Badge variant={s.variant} data-status={status}>
       <Icon aria-hidden />
-      {s.label}
+      {t(s.label)}
     </Badge>
   );
 }
 
 export function CheckStatusBadge({ status }: { status: CheckStatus }) {
+  const { t } = useI18n();
   const s = CHECK_STATUS[status];
   const Icon = s.icon;
   return (
     <Badge variant={s.variant}>
       <Icon aria-hidden />
-      {s.label}
+      {t(s.label)}
     </Badge>
   );
 }
@@ -58,6 +65,7 @@ export function StructureCheckList({
   checks: StructureCheck[];
   className?: string;
 }) {
+  const { tm } = useI18n();
   return (
     <ul className={cn("divide-y rounded-md border", className)} data-testid="structure-checks">
       {checks.map((check) => (
@@ -69,8 +77,8 @@ export function StructureCheckList({
             <CheckStatusBadge status={check.status} />
           </div>
           <div className="min-w-0">
-            <p className="text-sm font-medium">{check.label}</p>
-            <p className="text-muted-foreground token-break text-xs">{check.detail}</p>
+            <p className="text-sm font-medium">{tm(check.label)}</p>
+            <p className="text-muted-foreground token-break text-xs">{tm(check.detail)}</p>
           </div>
         </li>
       ))}

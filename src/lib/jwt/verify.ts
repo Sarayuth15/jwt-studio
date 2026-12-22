@@ -10,6 +10,7 @@
  * - Successful decoding is never reported as successful verification.
  */
 import { compactVerify, errors as joseErrors } from "jose";
+import { msg, type Message } from "@/lib/i18n/message";
 import type { ClaimsReport, KeyMode, SecretEncoding } from "@/types/jwt";
 import {
   isHmacAlgorithm,
@@ -35,11 +36,11 @@ export interface VerifyJwtInput {
 export type SignatureStatus = "valid" | "invalid" | "error" | "skipped";
 
 export interface VerifyJwtReport {
-  structure: { ok: boolean; message: string };
+  structure: { ok: boolean; message: Message };
   algorithm: string | null;
-  signature: { status: SignatureStatus; message: string; code?: JwtStudioErrorCode | string };
+  signature: { status: SignatureStatus; message: Message; code?: JwtStudioErrorCode | string };
   claims: ClaimsReport | null;
-  warnings: string[];
+  warnings: Message[];
   /** True only when the signature is valid AND all configured claim checks pass. */
   valid: boolean;
 }
@@ -48,7 +49,7 @@ function report(
   partial: Partial<VerifyJwtReport> & Pick<VerifyJwtReport, "signature">,
 ): VerifyJwtReport {
   return {
-    structure: { ok: true, message: "The token is a well-formed compact JWS." },
+    structure: { ok: true, message: msg("The token is a well-formed compact JWS.") },
     algorithm: null,
     claims: null,
     warnings: [],
@@ -64,44 +65,57 @@ export function resolveAlgorithm(
   keyMode: KeyMode,
 ): SupportedAlgorithm {
   if (tokenAlg === undefined || tokenAlg === null || tokenAlg === "") {
-    throw new JwtStudioError("ALG_MISSING", "The token header has no 'alg'.");
+    throw new JwtStudioError("ALG_MISSING", msg("The token header has no 'alg'."));
   }
   if (isNoneAlgorithm(tokenAlg)) {
     throw new JwtStudioError(
       "ALG_NONE",
-      "The token uses alg 'none' (unsecured). Unsigned tokens are always rejected.",
+      msg("The token uses alg 'none' (unsecured). Unsigned tokens are always rejected."),
     );
   }
   if (!isSupportedAlgorithm(tokenAlg)) {
     throw new JwtStudioError(
       "ALG_UNSUPPORTED",
-      `The token's algorithm '${truncate(String(tokenAlg), 24)}' is not supported or not safe to verify here.`,
+      msg("The token's algorithm '{alg}' is not supported or not safe to verify here.", {
+        alg: truncate(String(tokenAlg), 24),
+      }),
     );
   }
   // Key-type mismatch first: it explains algorithm-confusion attempts precisely.
   if (keyMode === "public" && isHmacAlgorithm(tokenAlg)) {
     throw new JwtStudioError(
       "KEY_MISMATCH",
-      `Algorithm/key mismatch: the token uses ${tokenAlg} (HMAC) but a public key was supplied. A public key must never be used as an HMAC secret – that is the classic algorithm-confusion attack.`,
+      msg(
+        "Algorithm/key mismatch: the token uses {alg} (HMAC) but a public key was supplied. A public key must never be used as an HMAC secret – that is the classic algorithm-confusion attack.",
+        { alg: tokenAlg },
+      ),
     );
   }
   if (keyMode === "secret" && !isHmacAlgorithm(tokenAlg)) {
     throw new JwtStudioError(
       "KEY_MISMATCH",
-      `Algorithm/key mismatch: the token uses ${tokenAlg} (asymmetric) but an HMAC secret was supplied. Provide the issuer's public key instead.`,
+      msg(
+        "Algorithm/key mismatch: the token uses {alg} (asymmetric) but an HMAC secret was supplied. Provide the issuer's public key instead.",
+        { alg: tokenAlg },
+      ),
     );
   }
   const allowed = allowedAlgorithms.filter(isSupportedAlgorithm);
   if (allowed.length === 0) {
     throw new JwtStudioError(
       "NO_ALLOWED_ALGORITHMS",
-      "Select at least one allowed algorithm. The token's own 'alg' is never trusted by itself.",
+      msg(
+        "Select at least one allowed algorithm. The token's own 'alg' is never trusted by itself.",
+      ),
     );
   }
   if (!allowed.includes(tokenAlg)) {
     throw new JwtStudioError(
       "ALG_NOT_ALLOWED",
-      `The token uses ${tokenAlg}, which is not in your allowed algorithms (${allowed.join(", ")}).`,
+      msg("The token uses {alg}, which is not in your allowed algorithms ({allowed}).", {
+        alg: tokenAlg,
+        allowed: allowed.join(", "),
+      }),
     );
   }
   return tokenAlg;
@@ -112,7 +126,10 @@ export async function verifyJwt(input: VerifyJwtInput): Promise<VerifyJwtReport>
   if (!parsed.ok) {
     return report({
       structure: { ok: false, message: parsed.error.message },
-      signature: { status: "skipped", message: "Skipped because the token could not be decoded." },
+      signature: {
+        status: "skipped",
+        message: msg("Skipped because the token could not be decoded."),
+      },
     });
   }
   const { token } = parsed;
@@ -128,7 +145,7 @@ export async function verifyJwt(input: VerifyJwtInput): Promise<VerifyJwtReport>
     return report({
       algorithm,
       warnings,
-      signature: { status: "error", message: e.message, code: e.code },
+      signature: { status: "error", message: e.detail, code: e.code },
     });
   }
 
@@ -147,7 +164,7 @@ export async function verifyJwt(input: VerifyJwtInput): Promise<VerifyJwtReport>
       return report({
         algorithm,
         warnings,
-        signature: { status: "error", message: error.message, code: error.code },
+        signature: { status: "error", message: error.detail, code: error.code },
       });
     }
     if (error instanceof joseErrors.JWSSignatureVerificationFailed) {
@@ -156,7 +173,14 @@ export async function verifyJwt(input: VerifyJwtInput): Promise<VerifyJwtReport>
         warnings,
         signature: {
           status: "invalid",
-          message: `Invalid signature: the token was not signed with this ${input.keyMode === "secret" ? "secret" : "key"}, or it was modified after signing.`,
+          message:
+            input.keyMode === "secret"
+              ? msg(
+                  "Invalid signature: the token was not signed with this secret, or it was modified after signing.",
+                )
+              : msg(
+                  "Invalid signature: the token was not signed with this key, or it was modified after signing.",
+                ),
           code: "SIGNATURE_INVALID",
         },
       });
@@ -169,7 +193,7 @@ export async function verifyJwt(input: VerifyJwtInput): Promise<VerifyJwtReport>
         status: "error",
         message:
           (code && JOSE_ERROR_MESSAGES[code]) ||
-          "Verification could not be completed with this key.",
+          msg("Verification could not be completed with this key."),
         code,
       },
     });
@@ -179,7 +203,7 @@ export async function verifyJwt(input: VerifyJwtInput): Promise<VerifyJwtReport>
   return report({
     algorithm,
     warnings,
-    signature: { status: "valid", message: `Signature verified with ${alg}.` },
+    signature: { status: "valid", message: msg("Signature verified with {alg}.", { alg }) },
     claims,
     valid: claims.ok,
   });

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { AlignLeft } from "lucide-react";
+import { T } from "@/components/i18n/t";
 import { Button } from "@/components/ui/button";
 
 export interface JsonEditorProps {
@@ -16,7 +17,7 @@ const MonacoJsonEditor = dynamic(() => import("./json-editor-monaco"), {
   ssr: false,
   loading: () => (
     <div className="bg-muted/30 text-muted-foreground flex h-[220px] items-center rounded-md border p-3 text-sm">
-      Loading editor…
+      <T id="Loading editor…" />
     </div>
   ),
 });
@@ -45,7 +46,7 @@ export function FormatJsonButton({
   return (
     <Button variant="ghost" size="sm" onClick={() => onChange(formatJsonText(value))}>
       <AlignLeft />
-      Format
+      <T id="Format" />
     </Button>
   );
 }

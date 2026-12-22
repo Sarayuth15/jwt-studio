@@ -2,20 +2,23 @@
 
 import { ArrowLeftRight, CircleX, GitCompareArrows, ShieldQuestion } from "lucide-react";
 import { useState } from "react";
+import { useI18n } from "@/hooks/use-i18n";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/jwt/empty-state";
 import { TokenInput } from "@/components/jwt/token-input";
+import { duration } from "@/lib/i18n/message";
 import { compareTokens, type JwtComparison } from "@/lib/jwt/compare";
-import { formatDuration, formatUtc } from "@/lib/jwt/time";
+import { formatUtc } from "@/lib/jwt/time";
+import type { MessageId } from "@/lib/i18n/km";
 import { cn } from "@/lib/utils";
 import type { DiffEntry, DiffStatus } from "@/types/jwt";
 
 const STATUS_STYLE: Record<
   DiffStatus,
-  { label: string; row: string; badge: "success" | "destructive" | "warning" | "secondary" }
+  { label: MessageId; row: string; badge: "success" | "destructive" | "warning" | "secondary" }
 > = {
   added: { label: "Added", row: "bg-success/5", badge: "success" },
   removed: { label: "Removed", row: "bg-destructive/5", badge: "destructive" },
@@ -27,6 +30,7 @@ const show = (v: unknown) =>
   v === undefined ? "—" : typeof v === "string" ? v : JSON.stringify(v);
 
 export function CompareView() {
+  const { t, tm } = useI18n();
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [hideUnchanged, setHideUnchanged] = useState(false);
@@ -40,7 +44,7 @@ export function CompareView() {
             <TokenInput
               value={a}
               onChange={setA}
-              label="Token A"
+              label={t("Token A")}
               testId="token-a"
               rows={5}
               invalid={result?.ok === false && !!result.errors.a}
@@ -51,7 +55,7 @@ export function CompareView() {
           <Button
             variant="outline"
             size="icon"
-            aria-label="Swap tokens A and B"
+            aria-label={t("Swap tokens A and B")}
             onClick={() => {
               setA(b);
               setB(a);
@@ -65,7 +69,7 @@ export function CompareView() {
             <TokenInput
               value={b}
               onChange={setB}
-              label="Token B"
+              label={t("Token B")}
               testId="token-b"
               rows={5}
               invalid={result?.ok === false && !!result.errors.b}
@@ -76,26 +80,29 @@ export function CompareView() {
 
       <Alert variant="info">
         <ShieldQuestion />
-        <AlertTitle>Comparison is about decoded content only</AlertTitle>
+        <AlertTitle>{t("Comparison is about decoded content only")}</AlertTitle>
         <AlertDescription>
-          Matching headers or payloads do not mean two tokens are equally trustworthy, and they do
-          not make the signatures equivalent. Verify each token separately.
+          {t(
+            "Matching headers or payloads do not mean two tokens are equally trustworthy, and they do not make the signatures equivalent. Verify each token separately.",
+          )}
         </AlertDescription>
       </Alert>
 
       {!result ? (
         <EmptyState
           icon={GitCompareArrows}
-          title="Paste two tokens to compare"
-          description="Added, removed and changed claims are highlighted, along with algorithm, expiration and signature differences."
+          title={t("Paste two tokens to compare")}
+          description={t(
+            "Added, removed and changed claims are highlighted, along with algorithm, expiration and signature differences.",
+          )}
         />
       ) : !result.ok ? (
         <Alert variant="destructive" role="alert" data-testid="compare-error">
           <CircleX />
-          <AlertTitle>Cannot compare</AlertTitle>
+          <AlertTitle>{t("Cannot compare")}</AlertTitle>
           <AlertDescription>
-            {result.errors.a ? <p>Token A: {result.errors.a}</p> : null}
-            {result.errors.b ? <p>Token B: {result.errors.b}</p> : null}
+            {result.errors.a ? <p>{`${t("Token A")}: ${tm(result.errors.a)}`}</p> : null}
+            {result.errors.b ? <p>{`${t("Token B")}: ${tm(result.errors.b)}`}</p> : null}
           </AlertDescription>
         </Alert>
       ) : (
@@ -118,14 +125,15 @@ function ComparisonResult({
   hideUnchanged: boolean;
   onToggle: () => void;
 }) {
+  const { t, tm } = useI18n();
   return (
     <div className="flex flex-col gap-6" data-testid="compare-result">
       <div className="flex flex-wrap items-center gap-2" data-testid="compare-summary">
-        {c.identicalTokens ? <Badge variant="info">Tokens are byte-identical</Badge> : null}
-        <Badge variant="success">{c.summary.added} added</Badge>
-        <Badge variant="destructive">{c.summary.removed} removed</Badge>
-        <Badge variant="warning">{c.summary.changed} changed</Badge>
-        <Badge variant="secondary">{c.summary.unchanged} unchanged</Badge>
+        {c.identicalTokens ? <Badge variant="info">{t("Tokens are byte-identical")}</Badge> : null}
+        <Badge variant="success">{t("{count} added", { count: c.summary.added })}</Badge>
+        <Badge variant="destructive">{t("{count} removed", { count: c.summary.removed })}</Badge>
+        <Badge variant="warning">{t("{count} changed", { count: c.summary.changed })}</Badge>
+        <Badge variant="secondary">{t("{count} unchanged", { count: c.summary.unchanged })}</Badge>
         <Button
           variant="ghost"
           size="sm"
@@ -133,14 +141,14 @@ function ComparisonResult({
           onClick={onToggle}
           aria-pressed={hideUnchanged}
         >
-          {hideUnchanged ? "Show unchanged" : "Hide unchanged"}
+          {hideUnchanged ? t("Show unchanged") : t("Hide unchanged")}
         </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Algorithm</CardTitle>
+            <CardTitle className="text-sm">{t("Algorithm")}</CardTitle>
           </CardHeader>
           <CardContent
             className="flex items-center gap-2 font-mono text-sm"
@@ -150,45 +158,49 @@ function ComparisonResult({
             <span className="text-muted-foreground">→</span>
             <span>{c.algorithm.b ?? "—"}</span>
             <Badge variant={c.algorithm.same ? "secondary" : "warning"} className="ml-auto">
-              {c.algorithm.same ? "Same" : "Different"}
+              {c.algorithm.same ? t("Same") : t("Different")}
             </Badge>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Expiration</CardTitle>
+            <CardTitle className="text-sm">{t("Expiration")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-1 text-xs" data-testid="compare-exp">
             <p>
               A:{" "}
               <span className="font-mono">
-                {c.expiration.a !== null ? formatUtc(c.expiration.a) : "no exp"}
+                {c.expiration.a !== null ? formatUtc(c.expiration.a) : t("no exp")}
               </span>
             </p>
             <p>
               B:{" "}
               <span className="font-mono">
-                {c.expiration.b !== null ? formatUtc(c.expiration.b) : "no exp"}
+                {c.expiration.b !== null ? formatUtc(c.expiration.b) : t("no exp")}
               </span>
             </p>
             {c.expiration.deltaSec !== null && c.expiration.deltaSec !== 0 ? (
               <p className="text-muted-foreground">
-                B expires {formatDuration(c.expiration.deltaSec)}{" "}
-                {c.expiration.deltaSec > 0 ? "later" : "earlier"} than A.
+                {t(
+                  c.expiration.deltaSec > 0
+                    ? "B expires {duration} later than A."
+                    : "B expires {duration} earlier than A.",
+                  { duration: duration(c.expiration.deltaSec) },
+                )}
               </p>
             ) : null}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle className="text-sm">Signature section</CardTitle>
+            <CardTitle className="text-sm">{t("Signature section")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-1 text-xs" data-testid="compare-signature">
             <Badge variant={c.signature.identical ? "secondary" : "warning"}>
-              {c.signature.identical ? "Identical bytes" : "Different"}
+              {c.signature.identical ? t("Identical bytes") : t("Different")}
             </Badge>
             <p className="text-muted-foreground">
-              {c.signature.aBytes} bytes vs {c.signature.bBytes} bytes
+              {t("{a} bytes vs {b} bytes", { a: c.signature.aBytes, b: c.signature.bBytes })}
             </p>
           </CardContent>
         </Card>
@@ -196,17 +208,17 @@ function ComparisonResult({
 
       <Alert variant="warning">
         <ShieldQuestion />
-        <AlertDescription data-testid="signature-note">{c.signature.note}</AlertDescription>
+        <AlertDescription data-testid="signature-note">{tm(c.signature.note)}</AlertDescription>
       </Alert>
 
       <DiffTable
-        title="Header"
+        title={t("Header")}
         entries={c.header}
         hideUnchanged={hideUnchanged}
         testId="diff-header"
       />
       <DiffTable
-        title="Payload claims"
+        title={t("Payload claims")}
         entries={c.payload}
         hideUnchanged={hideUnchanged}
         testId="diff-payload"
@@ -226,32 +238,35 @@ function DiffTable({
   hideUnchanged: boolean;
   testId: string;
 }) {
+  const { t } = useI18n();
   const visible = hideUnchanged ? entries.filter((e) => e.status !== "unchanged") : entries;
   return (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{entries.length} keys compared (key order is ignored)</CardDescription>
+        <CardDescription>
+          {t("{count} keys compared (key order is ignored)", { count: entries.length })}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {visible.length === 0 ? (
-          <p className="text-muted-foreground text-sm">No differences.</p>
+          <p className="text-muted-foreground text-sm">{t("No differences.")}</p>
         ) : (
           <div className="overflow-x-auto rounded-md border">
             <table className="w-full text-sm" data-testid={testId}>
               <thead className="bg-muted/50 text-muted-foreground text-left text-xs">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Key
+                    {t("Key")}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Change
+                    {t("Change")}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Token A
+                    {t("Token A")}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Token B
+                    {t("Token B")}
                   </th>
                 </tr>
               </thead>
@@ -266,7 +281,7 @@ function DiffTable({
                     <td className="px-3 py-2 align-top font-mono text-xs font-semibold">{e.key}</td>
                     <td className="px-3 py-2 align-top">
                       <Badge variant={STATUS_STYLE[e.status].badge}>
-                        {STATUS_STYLE[e.status].label}
+                        {t(STATUS_STYLE[e.status].label)}
                       </Badge>
                     </td>
                     <td

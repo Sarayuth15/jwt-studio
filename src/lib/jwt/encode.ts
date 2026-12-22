@@ -3,11 +3,12 @@
  * Keys are used for the single signing operation and are never stored.
  */
 import { CompactSign } from "jose";
+import { joinMessages, msg, type Message } from "@/lib/i18n/message";
 import type { JsonObject, SecretEncoding } from "@/types/jwt";
 import { isHmacAlgorithm, isNoneAlgorithm, type SupportedAlgorithm } from "./algorithms";
 import { JwtStudioError } from "./errors";
 import { hmacSecretWarning, importSigningKey } from "./keys";
-import { formatZodIssues, registeredClaimsSchema, signingHeaderSchema } from "./schemas";
+import { registeredClaimsSchema, signingHeaderSchema, zodIssueMessages } from "./schemas";
 
 export interface SignJwtInput {
   alg: SupportedAlgorithm;
@@ -22,7 +23,7 @@ export interface SignJwtResult {
   token: string;
   header: JsonObject;
   payload: JsonObject;
-  warnings: string[];
+  warnings: Message[];
 }
 
 /** Validate a header/payload pair before signing. Throws `JwtStudioError`. */
@@ -34,28 +35,31 @@ export function validateForSigning(
   if (isNoneAlgorithm(header.alg) || isNoneAlgorithm(alg)) {
     throw new JwtStudioError(
       "ALG_NONE",
-      "alg 'none' is not allowed. JWT Studio only creates signed tokens.",
+      msg("alg 'none' is not allowed. JWT Studio only creates signed tokens."),
     );
   }
   const finalHeader = { ...header, alg } as Record<string, unknown>;
   if (header.alg !== undefined && header.alg !== alg) {
     throw new JwtStudioError(
       "ALG_MISMATCH",
-      `The header 'alg' (${String(header.alg).slice(0, 16)}) does not match the selected algorithm ${alg}.`,
+      msg("The header 'alg' ({headerAlg}) does not match the selected algorithm {alg}.", {
+        headerAlg: String(header.alg).slice(0, 16),
+        alg,
+      }),
     );
   }
   const headerResult = signingHeaderSchema.safeParse(finalHeader);
   if (!headerResult.success) {
     throw new JwtStudioError(
       "INVALID_HEADER",
-      formatZodIssues(headerResult.error, "Header ").join(" "),
+      joinMessages(zodIssueMessages(headerResult.error, "Header")),
     );
   }
   const payloadResult = registeredClaimsSchema.safeParse(payload);
   if (!payloadResult.success) {
     throw new JwtStudioError(
       "INVALID_CLAIM",
-      formatZodIssues(payloadResult.error, "Claim ").join(" "),
+      joinMessages(zodIssueMessages(payloadResult.error, "Claim")),
     );
   }
   // Round-trip through JSON so only JSON-safe values are signed.
@@ -68,7 +72,7 @@ export function validateForSigning(
 /** Create a signed compact JWT. */
 export async function signJwt(input: SignJwtInput): Promise<SignJwtResult> {
   const { header, payload } = validateForSigning(input.alg, input.header, input.payload);
-  const warnings: string[] = [];
+  const warnings: Message[] = [];
 
   const key = await importSigningKey(input.alg, input.key, input.secretEncoding);
   if (isHmacAlgorithm(input.alg) && key instanceof Uint8Array) {
@@ -76,7 +80,7 @@ export async function signJwt(input: SignJwtInput): Promise<SignJwtResult> {
     if (warning) warnings.push(warning);
   }
   if (payload.exp === undefined) {
-    warnings.push("No 'exp' claim: this token never expires.");
+    warnings.push(msg("No 'exp' claim: this token never expires."));
   }
 
   try {
@@ -88,7 +92,10 @@ export async function signJwt(input: SignJwtInput): Promise<SignJwtResult> {
   } catch {
     throw new JwtStudioError(
       "SIGNING_FAILED",
-      `Signing with ${input.alg} failed. Check that the key matches the algorithm and that this browser supports ${input.alg}.`,
+      msg(
+        "Signing with {alg} failed. Check that the key matches the algorithm and that this browser supports {alg}.",
+        { alg: input.alg },
+      ),
     );
   }
 }

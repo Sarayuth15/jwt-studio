@@ -1,4 +1,5 @@
 import { Lock } from "lucide-react";
+import { T } from "@/components/i18n/t";
 import { cn } from "@/lib/utils";
 
 export const PRIVACY_NOTICE =
@@ -11,7 +12,9 @@ export function PrivacyNotice({ className }: { className?: string }) {
       className={cn("text-muted-foreground flex items-start gap-2 text-xs", className)}
     >
       <Lock className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-      <span>{PRIVACY_NOTICE}</span>
+      <span>
+        <T id={PRIVACY_NOTICE} />
+      </span>
     </p>
   );
 }

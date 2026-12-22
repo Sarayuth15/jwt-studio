@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatMessage } from "@/lib/i18n/translate";
 import { compareTokens, diffObjects, stableStringify } from "@/lib/jwt/compare";
 import { getSample } from "@/lib/jwt/samples";
 
@@ -44,7 +45,7 @@ describe("token comparison", () => {
     if (!result.ok) throw new Error("expected ok");
     expect(result.comparison.contentIdentical).toBe(true);
     expect(result.comparison.signature.identical).toBe(false);
-    expect(result.comparison.signature.note).toMatch(/does NOT mean/);
+    expect(formatMessage("en", result.comparison.signature.note)).toMatch(/does NOT mean/);
   });
 
   it("reports which side failed to decode", () => {

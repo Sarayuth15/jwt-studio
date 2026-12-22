@@ -1,4 +1,5 @@
 /** Token inspection: a structured, read-only view over a DECODED token. */
+import type { MessageId } from "@/lib/i18n/km";
 import type { DecodedJwt, JsonValue, RegisteredClaim, TimeWindow } from "@/types/jwt";
 import {
   ALGORITHM_INFO,
@@ -11,14 +12,14 @@ import { formatUtc, isNumericDate, nowInSeconds } from "./time";
 
 export interface InspectedField {
   key: string;
-  label: string;
+  label: MessageId;
   value: JsonValue | undefined;
   present: boolean;
 }
 
 export interface InspectedTime {
   claim: "iat" | "nbf" | "exp";
-  label: string;
+  label: MessageId;
   present: boolean;
   valid: boolean;
   unix?: number;
@@ -49,7 +50,7 @@ export function inspectToken(
   const now = nowInSeconds(nowMs);
   const { header, payload } = token;
 
-  const field = (source: typeof header, key: string, label: string): InspectedField => ({
+  const field = (source: typeof header, key: string, label: MessageId): InspectedField => ({
     key,
     label,
     value: source[key],
